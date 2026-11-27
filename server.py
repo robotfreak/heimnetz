@@ -21,6 +21,7 @@ import threading
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -329,6 +330,62 @@ def upnp_describe(ip, info):
     return res
 
 
+# ---------------------------------------------------------------- Tailscale
+def _ts_time(v):
+    try:
+        dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        return int(dt.timestamp()) if dt.year > 2000 else None
+    except (ValueError, AttributeError):
+        return None
+
+
+def tailscale_status():
+    """-> (tailnet-Info, [Knoten]) oder (None, []) wenn Tailscale fehlt/nicht läuft."""
+    try:
+        j = json.loads(run(["tailscale", "status", "--json"], timeout=6) or "{}")
+    except json.JSONDecodeError:
+        return None, []
+    if j.get("BackendState") != "Running":
+        return None, []
+    users = {str(k): v.get("DisplayName") or v.get("LoginName") for k, v in (j.get("User") or {}).items()}
+    nodes = []
+    for is_self, p in [(True, j.get("Self") or {})] + [(False, p) for p in (j.get("Peer") or {}).values()]:
+        ips = p.get("TailscaleIPs") or []
+        cur = p.get("CurAddr") or ""
+        nodes.append({
+            "node_id": p.get("ID") or p.get("NodeID") or p.get("PublicKey", "")[-12:],
+            "is_self": is_self,
+            "host": p.get("HostName"),
+            "dns": (p.get("DNSName") or "").rstrip(".") or None,
+            "ipv4": next((i for i in ips if ":" not in i), None),
+            "ipv6": next((i for i in ips if ":" in i), None),
+            "os": p.get("OS"),
+            "online": True if is_self else bool(p.get("Online")),
+            "last_seen": _ts_time(p.get("LastSeen")),
+            "created": _ts_time(p.get("Created")),
+            "key_expiry": _ts_time(p.get("KeyExpiry")),
+            "connection": None if is_self else ("direkt über " + cur) if cur
+                          else ("über Relay (DERP " + (p.get("Relay") or "?") + ")") if p.get("Active")
+                          else ("keine aktive Verbindung (Heim-Relay " + p["Relay"] + ")") if p.get("Relay") else None,
+            "cur_addr_ip": cur.rsplit(":", 1)[0].strip("[]") if cur else None,
+            "exit_node": bool(p.get("ExitNode")),
+            "exit_node_option": bool(p.get("ExitNodeOption")),
+            "rx": p.get("RxBytes"), "tx": p.get("TxBytes"),
+            "user": users.get(str(p.get("UserID"))),
+        })
+    info = {"tailnet": (j.get("CurrentTailnet") or {}).get("Name"),
+            "magic_dns": j.get("MagicDNSSuffix"), "version": j.get("Version")}
+    return info, nodes
+
+
+def _norm(name):
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower().removesuffix(".local"))
+
+
+OS_TYPES = {"android": "phone", "ios": "phone", "macos": "computer", "windows": "computer",
+            "linux": "computer", "freebsd": "computer"}
+
+
 # ---------------------------------------------------------------- Klassifikation
 def classify(dev):
     if dev.get("is_gateway"):
@@ -361,6 +418,9 @@ def classify(dev):
             return t
     if dev.get("is_self"):
         return "computer"
+    ts_os = ((dev.get("tailscale") or {}).get("os") or "").lower()
+    if ts_os in OS_TYPES:
+        return OS_TYPES[ts_os]
     return "unknown"
 
 
@@ -370,6 +430,11 @@ def apply_type(dev):
     dev["type"] = dev.get("type_override") if dev.get("type_override") in TYPE_LABELS else auto
     dev["type_label"] = TYPE_LABELS.get(dev["type"], "Unbekannt")
     dev["type_auto"] = auto
+
+
+def n_name(dev):
+    ts = dev.get("tailscale") or {}
+    return ts.get("host") or (ts.get("dns") or "").split(".")[0] or dev.get("ip")
 
 
 def best_name(dev):
@@ -396,6 +461,7 @@ class Scanner:
         self.last_scan = None
         self.net = None
         self.error = None
+        self.tailnet = None
         self.devices = {}
         if STATE_FILE.exists():
             try:
@@ -431,7 +497,9 @@ class Scanner:
                 f_ping = ex.submit(ping_sweep, net["network"], net["ip"])
                 f_mdns = ex.submit(mdns_browse)
                 f_ssdp = ex.submit(ssdp_discover, net["ip"])
+                f_ts = ex.submit(tailscale_status)
                 rtts, (mdns, mdns_v6), ssdp = f_ping.result(), f_mdns.result(), f_ssdp.result()
+                self.tailnet, ts_nodes = f_ts.result()
             self.phase = "ARP-Tabelle"
             neigh4, neigh6 = read_neigh(net["dev"])
             netw = ipaddress.ip_network(net["network"])
@@ -492,6 +560,7 @@ class Scanner:
                 d["type_auto"] = classify(d)
                 apply_type(d)
                 d["name"] = best_name(d)
+            self._merge_tailscale(ts_nodes, netw, seen_ids, first_run, t)
             for did, d in self.devices.items():
                 if did not in seen_ids:
                     d["online"] = False
@@ -503,6 +572,56 @@ class Scanner:
         finally:
             self.phase = ""
             self.scanning = False
+
+    def _merge_tailscale(self, nodes, netw, seen_ids, first_run, t):
+        """Tailscale-Knoten einem LAN-Gerät zuordnen (Self, direkte LAN-Verbindung oder gleicher
+        Name) – sonst als eigenes Tailscale-Gerät führen."""
+        lan = [d for d in self.devices.values() if d.get("network") != "tailscale" and d["id"] in seen_ids]
+        by_ip = {d["ip"]: d for d in lan}
+        by_name = {}
+        for d in lan:
+            for k in ("dns_name", "mdns_name", "netbios_name"):
+                if d.get(k):
+                    by_name.setdefault(_norm(d[k]), d)
+        ts_only = []
+        # Beim ersten Einbinden von Tailscale ist kein VPN-Gerät "neu"
+        first_ts = not any(d.get("network") == "tailscale" for d in self.devices.values())
+        for n in nodes:
+            target = None
+            if n["is_self"]:
+                target = next((d for d in lan if d.get("is_self")), None)
+            if not target and n["cur_addr_ip"]:
+                try:
+                    if ipaddress.ip_address(n["cur_addr_ip"]) in netw:
+                        target = by_ip.get(n["cur_addr_ip"])
+                except ValueError:
+                    pass
+            if not target:
+                target = by_name.get(_norm(n["host"])) or by_name.get(_norm((n["dns"] or "").split(".")[0]))
+            if target:
+                target["tailscale"] = n
+                target["type_auto"] = classify(target)
+                apply_type(target)
+                continue
+            did = "ts-" + re.sub(r"[^\w-]", "", str(n["node_id"]))
+            seen_ids.add(did)
+            d = self.devices.setdefault(did, {"id": did, "first_seen": t, "new": not (first_run or first_ts)})
+            d.update({"network": "tailscale", "tailscale": n, "ip": n["ipv4"], "mac": None,
+                      "online": n["online"], "dns_name": n["dns"], "vendor": None,
+                      "last_seen": t if n["online"] else (n["last_seen"] or d.get("last_seen")),
+                      "rtt": None, "ipv6": [n["ipv6"]] if n["ipv6"] else []})
+            if not n["online"]:
+                d["web"] = d.get("web", [])
+            ts_only.append(d)
+        # Web-Oberflächen der erreichbaren Tailscale-Geräte
+        reach = [d for d in ts_only if d["online"] and d["ip"]]
+        with ThreadPoolExecutor(16) as ex:
+            for d, web in zip(reach, ex.map(lambda d: web_scan(d["ip"]), reach)):
+                d["web"] = web
+        for d in ts_only:
+            d["type_auto"] = classify(d)
+            apply_type(d)
+            d["name"] = d.get("alias") or n_name(d)
 
     # --- Detail-Probe für ein Gerät
     def probe(self, did):
@@ -568,7 +687,8 @@ class Scanner:
         devs = sorted(self.devices.values(), key=lambda d: ip_key(d.get("ip", "0.0.0.0")))
         return {"meta": {"network": self.net, "scanning": self.scanning, "phase": self.phase,
                          "last_scan": self.last_scan, "interval": self.interval,
-                         "error": self.error, "type_labels": TYPE_LABELS},
+                         "error": self.error, "type_labels": TYPE_LABELS,
+                         "tailnet": self.tailnet},
                 "devices": devs}
 
 

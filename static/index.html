@@ -12,7 +12,7 @@
   --t-router: #2f6fde; --t-network: #4f7fa8; --t-computer: #6b5bd2; --t-phone: #d0569b;
   --t-printer: #c77b1a; --t-tv: #d24e4e; --t-speaker: #b0608c; --t-nas: #3c8c74;
   --t-iot: #2b9aa8; --t-smarthome: #5c9e2e; --t-camera: #8a6d3b; --t-unknown: #8a93a3;
-  --t-printer3d: #e06a2c;
+  --t-printer3d: #e06a2c; --ts: #5b5fc7;
   --new: #e0a800; --new-bg: #fff4c2; --new-text: #6b5000;
   --bad: #d93636; --bad-bg: #fde6e6;
 }
@@ -79,6 +79,21 @@ main { padding: 16px 20px 40px; }
 .edge { stroke: var(--line); stroke-width: 1.5; }
 .edge.offline { stroke-dasharray: 4 4; stroke: var(--bad); opacity: .6; }
 .edge.isnew { stroke: var(--new); stroke-width: 2.5; }
+.edge.ts { stroke: var(--ts); stroke-opacity: .55; }
+.edge.tslink { stroke: var(--ts); stroke-opacity: .45; stroke-dasharray: 2 5; stroke-width: 1.5; }
+.edge.tsoff { stroke-opacity: .2; }
+.tshub circle { fill: var(--panel); stroke: var(--ts); stroke-width: 3; }
+.tshub svg { color: var(--ts); }
+.tshub text { fill: var(--text); text-anchor: middle; font-size: 12px; }
+.tshub text.sub { fill: var(--muted); font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; }
+.area { fill: var(--muted); font-size: 13px; font-weight: 600; text-anchor: middle; letter-spacing: .04em; text-transform: uppercase; }
+.area.ts { fill: var(--ts); }
+.tstag { fill: var(--ts); }
+.tstag-t { fill: #fff !important; font-size: 9.5px !important; font-weight: 700; }
+.badge.ts { background: var(--ts); color: #fff; }
+.tsip { display: inline-flex; gap: 6px; align-items: center; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+.tsip i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); display: inline-block; }
+.tsip i.on { background: var(--ok); }
 .legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; max-width: calc(100% - 24px); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 8px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); }
 .legend span { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .legend span.dim { opacity: .35; }
@@ -166,7 +181,8 @@ td a.web { max-width: 170px; }
     <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
     <symbol id="i-printer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><rect x="7" y="14" width="10" height="7"/></symbol>
     <symbol id="i-printer3d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="18" height="19" rx="1.5"/><path d="M3 7h18M9 7v3h6V7M12 10v2.5"/><path d="M7 18.5h10M9 16.5h6"/></symbol>
-    <symbol id="i-tv"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="1.5"/><path d="m8 2 4 4 4-4"/></symbol>
+    <symbol id="i-vpn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 4.6 3.1 8.4 7.5 10 4.4-1.6 7.5-5.4 7.5-10v-6z"/><rect x="8.8" y="11" width="6.4" height="5" rx="1"/><path d="M10.2 11V9.5a1.8 1.8 0 0 1 3.6 0V11"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="1.5"/><path d="m8 2 4 4 4-4"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="14" r="3.2"/><path d="M12 6.5h.01"/></symbol>
     <symbol id="i-nas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="8" rx="1.5"/><rect x="4" y="13" width="16" height="8" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></symbol>
     <symbol id="i-iot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
@@ -206,7 +222,7 @@ td a.web { max-width: 170px; }
       <table>
         <thead><tr>
           <th data-k="online"></th><th data-k="name">Name</th><th data-k="mdns_name">mDNS (.local)</th>
-          <th data-k="ip">IPv4</th><th data-k="web">Web-Oberfläche</th><th data-k="mac">MAC</th><th data-k="vendor">Hersteller</th>
+          <th data-k="ip">IPv4</th><th data-k="ts">Tailscale</th><th data-k="web">Web-Oberfläche</th><th data-k="mac">MAC</th><th data-k="vendor">Hersteller</th>
           <th data-k="type">Typ</th><th data-k="rtt">Ping</th><th data-k="last_seen">Zuletzt gesehen</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
@@ -254,7 +270,8 @@ $("#scanBtn").onclick = async () => { await fetch("api/scan", { method: "POST" }
 function filtered() {
   const q = S.q.trim().toLowerCase();
   return S.devices.filter(d => !q || [d.name, d.alias, d.mdns_name, d.dns_name, d.netbios_name, d.ip, d.mac, d.vendor, d.type_label,
-    (d.upnp || {}).friendlyName, (d.upnp || {}).modelName].some(v => v && String(v).toLowerCase().includes(q)));
+    (d.upnp || {}).friendlyName, (d.upnp || {}).modelName,
+    (d.tailscale || {}).host, (d.tailscale || {}).dns, (d.tailscale || {}).ipv4, d.tailscale ? "tailscale" : ""].some(v => v && String(v).toLowerCase().includes(q)));
 }
 
 function render() {
@@ -263,6 +280,7 @@ function render() {
   $("#stats").innerHTML = `
     <span>Netz <b class="mono">${esc(n.network || "…")}</b></span>
     <span>Gateway <b class="mono">${esc(n.gateway || "–")}</b></span>
+    ${S.meta.tailnet ? `<span style="color:var(--ts)">Tailscale <b style="color:inherit">${S.devices.filter(d => d.tailscale?.online).length}</b>/${S.devices.filter(d => d.tailscale).length} online</span>` : ""}
     <span><b>${on}</b> online · <span class="${S.devices.length - on ? "offc" : ""}">${S.devices.length - on} offline</span></span>
     ${S.devices.some(d => d.new) ? `<span class="newc"><b style="color:inherit">${S.devices.filter(d => d.new).length}</b> neu</span>` : ""}
     <span>${m.scanning ? `<span class="spin"></span> ${esc(m.phase || "Scan läuft")}…` : `Letzter Scan ${ago(m.last_scan)}`}</span>`;
@@ -302,22 +320,23 @@ function webLinks(d, max = 99) {
 function renderTable() {
   const { k, dir } = S.sort;
   const val = d => k === "ip" ? ipNum(d.ip) : k === "online" ? +!!d.online : k === "rtt" ? (d.rtt ?? 1e9)
-    : k === "last_seen" ? d.last_seen || 0 : k === "web" ? -(d.web || []).length : String(d[k] ?? "").toLowerCase();
+    : k === "last_seen" ? d.last_seen || 0 : k === "web" ? -(d.web || []).length : k === "ts" ? (d.tailscale ? ipNum(d.tailscale.ipv4) : 1e12) : String(d[k] ?? "").toLowerCase();
   const rows = filtered().sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : ipNum(a.ip) - ipNum(b.ip)) * dir; });
   document.querySelectorAll("th").forEach(th => { th.classList.toggle("sorted", th.dataset.k === k); th.classList.toggle("desc", th.dataset.k === k && dir < 0); });
   $("#tbody").innerHTML = rows.map(d => `
     <tr data-id="${esc(d.id)}" class="${d.online ? (d.new ? "isnew" : "") : "offline"}">
       <td><span class="status ${d.online ? "on" : ""}" title="${d.online ? "online" : "offline"}"></span></td>
-      <td class="name" title="${esc(d.name)}">${esc(d.name)}${d.new ? '<span class="badge new">NEU</span>' : ""}${d.online ? "" : '<span class="badge off">offline</span>'}${d.is_self ? '<span class="badge">dieser Rechner</span>' : ""}${d.is_gateway ? '<span class="badge">Gateway</span>' : ""}</td>
+      <td class="name" title="${esc(d.name)}">${esc(d.name)}${d.new ? '<span class="badge new">NEU</span>' : ""}${d.online ? "" : '<span class="badge off">offline</span>'}${d.is_self ? '<span class="badge">dieser Rechner</span>' : ""}${d.is_gateway ? '<span class="badge">Gateway</span>' : ""}${d.network === "tailscale" ? '<span class="badge ts">nur VPN</span>' : ""}</td>
       <td class="mono">${esc(d.mdns_name || "–")}</td>
-      <td class="mono">${esc(d.ip || "–")}</td>
+      <td class="mono">${d.network === "tailscale" ? '<span class="muted">–</span>' : esc(d.ip || "–")}</td>
+      <td>${d.tailscale ? `<span class="tsip" title="${esc(d.tailscale.dns || "")}"><i class="${d.tailscale.online ? "on" : ""}"></i>${esc(d.tailscale.ipv4 || "")}</span>` : '<span class="muted">–</span>'}</td>
       <td>${webLinks(d, 2) || '<span class="muted">–</span>'}</td>
       <td class="mono">${esc(d.mac || "–")}${d.mac_random ? '<span class="badge" title="Lokal administrierte (zufällige/private) MAC">privat</span>' : ""}</td>
       <td>${esc(d.vendor || "–")}</td>
       <td><span class="tag" style="color:${typeColor(d.type)}">${icon(d.type)}<span style="color:var(--text)">${esc(d.type_label || "Unbekannt")}</span></span></td>
       <td class="mono">${d.rtt != null ? d.rtt + " ms" : "–"}</td>
       <td>${d.online ? "jetzt" : ago(d.last_seen)}</td>
-    </tr>`).join("") || `<tr><td colspan="10" class="muted">Keine Geräte${S.q ? " passend zur Suche" : " – Scan läuft…"}</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="11" class="muted">Keine Geräte${S.q ? " passend zur Suche" : " – Scan läuft…"}</td></tr>`;
 }
 document.querySelectorAll("th").forEach(th => th.onclick = () => {
   const k = th.dataset.k; S.sort = { k, dir: S.sort.k === k ? -S.sort.dir : 1 }; renderTable();
@@ -330,46 +349,76 @@ let layoutSize = { w: 1000, h: 700 };
 function renderMap() {
   const svg = $("#map");
   const all = filtered().filter(d => !S.hidden.has(d.type));
-  const gw = all.find(d => d.is_gateway);
-  const rest = all.filter(d => d !== gw);
+  const lanAll = all.filter(d => d.network !== "tailscale");
+  const tsOnly = all.filter(d => d.network === "tailscale");
+  const tsLan = lanAll.filter(d => d.tailscale);           // LAN-Geräte, die auch im Tailnet sind
+  const showTs = !!S.meta.tailnet && (tsOnly.length || tsLan.length);
+  const gw = lanAll.find(d => d.is_gateway);
+  const rest = lanAll.filter(d => d !== gw);
   const order = ["network", "computer", "nas", "phone", "tv", "speaker", "printer", "printer3d", "camera", "smarthome", "iot", "unknown", "router"];
-  rest.sort((a, b) => (order.indexOf(a.type) - order.indexOf(b.type)) || (+b.online - +a.online) || ipNum(a.ip) - ipNum(b.ip));
+  const sorter = (a, b) => (order.indexOf(a.type) - order.indexOf(b.type)) || (+b.online - +a.online) || ipNum(a.ip) - ipNum(b.ip);
+  rest.sort(sorter); tsOnly.sort(sorter);
 
   // Ringe: Kapazität je Ring aus Umfang / Mindestabstand
-  const spacing = 118, rings = []; let r = 230, i = 0;
-  while (i < rest.length) {
-    const cap = Math.max(6, Math.floor(2 * Math.PI * r / spacing));
-    rings.push({ r, items: rest.slice(i, i + cap) }); i += cap; r += 150;
-  }
+  const spacing = 118;
+  const makeRings = (items, r0) => { const rings = []; let r = r0, i = 0;
+    while (i < items.length) { const cap = Math.max(6, Math.floor(2 * Math.PI * r / spacing));
+      rings.push({ r, items: items.slice(i, i + cap) }); i += cap; r += 150; }
+    return rings; };
+  const rings = makeRings(rest, 230), tsRings = showTs ? makeRings(tsOnly, 190) : [];
   const R = rings.length ? rings[rings.length - 1].r + 110 : 260;
-  layoutSize = { w: 2 * R, h: 2 * R };
-  const cx = R, cy = R, pos = new Map();
+  const RT = showTs ? (tsRings.length ? tsRings[tsRings.length - 1].r + 110 : 200) : 0;
+  const H = Math.max(R, RT), gap = showTs ? 60 : 0;
+  const cx = R, cy = H, tcx = 2 * R + gap + RT, tcy = H;
+  const newSize = { w: 2 * R + gap + 2 * RT, h: 2 * H };
+  const sizeChanged = newSize.w !== layoutSize.w || newSize.h !== layoutSize.h;
+  layoutSize = newSize;
+  const pos = new Map();
   if (gw) pos.set(gw.id, [cx, cy]);
-  rings.forEach((ring, ri) => ring.items.forEach((d, k) => {
+  const place = (rs, x0, y0) => rs.forEach((ring, ri) => ring.items.forEach((d, k) => {
     const a = -Math.PI / 2 + (k / ring.items.length) * 2 * Math.PI + (ri % 2 ? Math.PI / ring.items.length : 0);
-    pos.set(d.id, [cx + ring.r * Math.cos(a), cy + ring.r * Math.sin(a)]);
+    pos.set(d.id, [x0 + ring.r * Math.cos(a), y0 + ring.r * Math.sin(a)]);
   }));
-  if (!svg.dataset.vb) resetView();
+  place(rings, cx, cy); place(tsRings, tcx, tcy);
+  if (!svg.dataset.vb || sizeChanged) resetView();
 
   const hub = gw ? pos.get(gw.id) : [cx, cy];
+  const edgeCls = d => d.online ? (d.new ? "isnew" : "") : "offline";
   const edges = rest.map(d => { const [x, y] = pos.get(d.id);
-    return `<line class="edge ${d.online ? (d.new ? "isnew" : "") : "offline"}" x1="${hub[0]}" y1="${hub[1]}" x2="${x}" y2="${y}"/>`; }).join("");
+      return `<line class="edge ${edgeCls(d)}" x1="${hub[0]}" y1="${hub[1]}" x2="${x}" y2="${y}"/>`; }).join("")
+    + tsOnly.map(d => { const [x, y] = pos.get(d.id);
+      return `<line class="edge ts ${d.online ? "" : "tsoff"}" x1="${tcx}" y1="${tcy}" x2="${x}" y2="${y}"/>`; }).join("")
+    + (showTs ? tsLan.filter(d => pos.has(d.id)).map(d => { const [x, y] = pos.get(d.id);
+      return `<line class="edge tslink ${d.tailscale.online ? "" : "tsoff"}" x1="${tcx}" y1="${tcy}" x2="${x}" y2="${y}"/>`; }).join("") : "");
   const trunc = (s, n) => (s = String(s ?? "")).length > n ? s.slice(0, n - 1) + "…" : s;
   const node = (d, big) => { const [x, y] = pos.get(d.id), rr = big ? 40 : 28, ic = big ? 40 : 28;
-    const isNew = d.new && d.online;
+    const isNew = d.new && d.online, ts = d.tailscale;
     return `<g class="node ${d.online ? "" : "offline"} ${isNew ? "isnew" : ""} ${S.sel === d.id ? "sel" : ""}" data-id="${esc(d.id)}" transform="translate(${x},${y})">
-      <title>${esc(d.name)} – ${esc(d.ip)}${d.mac ? " – " + esc(d.mac) : ""}${isNew ? " – NEU" : ""}${d.online ? "" : " – offline"}</title>
+      <title>${esc(d.name)} – ${esc(d.ip)}${d.mac ? " – " + esc(d.mac) : ""}${ts && d.network !== "tailscale" ? " – Tailscale " + esc(ts.ipv4) : ""}${isNew ? " – NEU" : ""}${d.online ? "" : " – offline"}</title>
       ${isNew ? `<circle class="pulse" r="${rr}"/>` : ""}
       <circle class="halo" r="${rr}" style="stroke:${typeColor(d.type)}"/>
       <svg x="${-ic / 2}" y="${-ic / 2}" width="${ic}" height="${ic}" style="color:${typeColor(d.type)}"><use href="#i-${d.type || "unknown"}"/></svg>
       <circle class="dot" cx="${rr * .72}" cy="${-rr * .72}" r="6" fill="${d.online ? "var(--ok)" : "var(--bad)"}"/>
       ${isNew ? `<rect class="newtag" x="${-rr - 8}" y="${-rr - 6}" width="30" height="15" rx="7.5"/><text class="newtag-t" x="${-rr + 7}" y="${-rr + 5}">NEU</text>` : ""}
+      ${ts && d.network !== "tailscale" ? `<rect class="tstag" x="${-rr - 6}" y="${rr * .45}" width="22" height="14" rx="7"/><text class="tstag-t" x="${-rr + 5}" y="${rr * .45 + 10.5}">TS</text>` : ""}
       <text y="${rr + 17}" ${big ? 'style="font-weight:600;font-size:14px"' : ""}>${esc(trunc(d.name, 20))}</text>
       <text class="sub" y="${rr + 31}">${esc(d.ip)}</text>
       ${big ? `<text class="sub" y="${rr + 44}">${esc(d.mac || "")}</text>` : ""}
     </g>`; };
-  const ringsSvg = rings.map(rg => `<circle cx="${cx}" cy="${cy}" r="${rg.r}" fill="none" stroke="var(--border)" stroke-dasharray="2 6"/>`).join("");
-  svg.innerHTML = ringsSvg + edges + rest.map(d => node(d, false)).join("") + (gw ? node(gw, true) : "")
+  const ringsSvg = rings.map(rg => `<circle cx="${cx}" cy="${cy}" r="${rg.r}" fill="none" stroke="var(--border)" stroke-dasharray="2 6"/>`).join("")
+    + tsRings.map(rg => `<circle cx="${tcx}" cy="${tcy}" r="${rg.r}" fill="none" stroke="var(--ts)" stroke-opacity=".35" stroke-dasharray="2 6"/>`).join("");
+  const areas = showTs ? `
+    <text class="area" x="${cx}" y="${cy - R + 34}">Heimnetz ${esc((S.meta.network || {}).network || "")}</text>
+    <text class="area ts" x="${tcx}" y="${tcy - RT + 34}">Tailscale-VPN</text>` : "";
+  const tsHub = showTs ? `<g class="tshub" transform="translate(${tcx},${tcy})">
+      <title>Tailscale-Tailnet ${esc(S.meta.tailnet.magic_dns || "")}</title>
+      <circle r="40"/>
+      <svg x="-20" y="-20" width="40" height="40"><use href="#i-vpn"/></svg>
+      <text y="57" style="font-weight:600;font-size:14px">Tailscale</text>
+      <text class="sub" y="71">${esc(S.meta.tailnet.magic_dns || "")}</text>
+    </g>` : "";
+  svg.innerHTML = areas + ringsSvg + edges + tsHub + rest.map(d => node(d, false)).join("")
+    + tsOnly.map(d => node(d, false)).join("") + (gw ? node(gw, true) : "")
     + (all.length ? "" : `<text x="${cx}" y="${cy}" text-anchor="middle" fill="var(--muted)">Keine Geräte</text>`);
 }
 function applyVB() { $("#map").setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
@@ -477,6 +526,21 @@ function renderDrawer(d, scrollTop) {
         ${row("ARP-Status", esc(d.arp_state), true)}
         ${row("Ping", d.rtt != null ? d.rtt + " ms" : "", true)}
       </dl>
+      ${d.tailscale ? (() => { const t = d.tailscale; const fmtB = b => b == null ? "" : b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB";
+        return `<h3>Tailscale-VPN</h3><dl>
+        ${row("Status", `<span class="status ${t.online ? "on" : ""}"></span> ${t.online ? "online" : "offline" + (t.last_seen ? " · zuletzt " + ago(t.last_seen) : "")}`)}
+        ${row("Gerätename", esc(t.host))}
+        ${row("MagicDNS", esc(t.dns), true)}
+        ${row("Tailscale-IPv4", esc(t.ipv4), true)}
+        ${row("Tailscale-IPv6", esc(t.ipv6), true)}
+        ${row("Betriebssystem", esc(t.os))}
+        ${row("Verbindung", esc(t.connection))}
+        ${row("Exit-Node", t.exit_node ? "wird gerade genutzt" : t.exit_node_option ? "angeboten" : "")}
+        ${row("Traffic", t.rx || t.tx ? `↓ ${fmtB(t.rx)} · ↑ ${fmtB(t.tx)}` : "")}
+        ${row("Benutzer", esc(t.user))}
+        ${row("Hinzugefügt", t.created ? fmtTime(t.created) : "")}
+        ${row("Schlüssel läuft ab", t.key_expiry ? fmtTime(t.key_expiry) : "")}
+        </dl>`; })() : ""}
       <h3>Namen</h3>
       <dl>
         ${row("DNS", esc(d.dns_name), true)}

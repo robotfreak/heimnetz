@@ -10,7 +10,9 @@ python3 server.py --interval 120      # alle 2 min automatisch scannen (Standard
 ```
 
 **Quellen:** Ping-Sweep des eigenen Subnetzes, ARP/Neighbor-Tabelle (`ip neigh`), mDNS (`avahi-browse`,
-`avahi-resolve`), Reverse-DNS, NetBIOS, UPnP/SSDP, Hersteller aus der IEEE-OUI-Liste (`/usr/share/ieee-data`).
+`avahi-resolve`), Reverse-DNS, NetBIOS, UPnP/SSDP, Hersteller aus der IEEE-OUI-Liste (`/usr/share/ieee-data`)
+und – falls installiert – Tailscale (`tailscale status --json`): VPN-Geräte erscheinen in einem eigenen
+Bereich der Karte, LAN-Geräte im Tailnet werden zusammengeführt (Badge „TS“).
 
 **Detailansicht:** Beim Öffnen werden gängige TCP-Ports geprüft, Web-Oberflächen (Titel/Server) und
 SSH-Banner gelesen sowie 3× gepingt. Eigene Gerätenamen lassen sich vergeben.
