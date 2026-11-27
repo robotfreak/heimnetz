@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heimnetz</title>
+<style>
+:root {
+  --bg: #f5f6f8; --panel: #ffffff; --panel-2: #f0f2f5; --border: #dde1e7;
+  --text: #1c2230; --muted: #667085; --accent: #2f6fde; --accent-soft: #e4edfc;
+  --ok: #1f9d55; --off: #a0a7b4; --line: #c9cfd8; --shadow: 0 8px 30px rgba(20,30,50,.12);
+  --t-router: #2f6fde; --t-network: #4f7fa8; --t-computer: #6b5bd2; --t-phone: #d0569b;
+  --t-printer: #c77b1a; --t-tv: #d24e4e; --t-speaker: #b0608c; --t-nas: #3c8c74;
+  --t-iot: #2b9aa8; --t-smarthome: #5c9e2e; --t-camera: #8a6d3b; --t-unknown: #8a93a3;
+  --t-printer3d: #e06a2c;
+  --new: #e0a800; --new-bg: #fff4c2; --new-text: #6b5000;
+  --bad: #d93636; --bad-bg: #fde6e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --new: #f2c230; --new-bg: #3d3412; --new-text: #f6dc8a; --bad: #ff6b6b; --bad-bg: #3d1c1f; }
+}
+:root[data-theme="dark"] { --new: #f2c230; --new-bg: #3d3412; --new-text: #f6dc8a; --bad: #ff6b6b; --bad-bg: #3d1c1f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --panel: #1a1f28; --panel-2: #222835; --border: #2d3442;
+    --text: #e6e9ef; --muted: #98a1b3; --accent: #6c9cff; --accent-soft: #23304a;
+    --ok: #3ccf7a; --off: #5d6575; --line: #394151; --shadow: 0 8px 30px rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --panel: #1a1f28; --panel-2: #222835; --border: #2d3442;
+  --text: #e6e9ef; --muted: #98a1b3; --accent: #6c9cff; --accent-soft: #23304a;
+  --ok: #3ccf7a; --off: #5d6575; --line: #394151; --shadow: 0 8px 30px rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+code, .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+a { color: var(--accent); }
+
+header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 14px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 8px; }
+.stats { display: flex; gap: 16px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
+.stats b { color: var(--text); font-weight: 600; }
+.spacer { flex: 1; }
+.tabs { display: inline-flex; background: var(--panel-2); border-radius: 8px; padding: 3px; }
+.tabs button { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 6px; cursor: pointer; font: inherit; }
+.tabs button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+input[type=search] { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 7px 10px; font: inherit; width: 220px; }
+.btn { border: 1px solid var(--border); background: var(--panel); color: var(--text); padding: 7px 14px; border-radius: 8px; cursor: pointer; font: inherit; display: inline-flex; gap: 6px; align-items: center; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn:disabled { opacity: .6; cursor: default; }
+.spin { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: sp .8s linear infinite; display: inline-block; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.banner { margin: 12px 20px 0; padding: 10px 14px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; }
+
+main { padding: 16px 20px 40px; }
+.view { display: none; } .view.active { display: block; }
+
+/* Karte */
+.mapwrap { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; position: relative; overflow: hidden; height: calc(100vh - 150px); min-height: 420px; }
+#map { width: 100%; height: 100%; cursor: grab; display: block; user-select: none; }
+#map.drag { cursor: grabbing; }
+.node { cursor: pointer; }
+.node .halo { fill: var(--panel); stroke-width: 2.5; }
+.node:hover .halo, .node.sel .halo { stroke-width: 4; filter: drop-shadow(0 2px 6px rgba(0,0,0,.25)); }
+.node.offline .halo { stroke: var(--bad) !important; fill: var(--bad-bg); }
+.node.offline svg { color: var(--bad) !important; }
+.node.offline text { fill: var(--bad); }
+.node.isnew .halo { fill: var(--new-bg); stroke: var(--new) !important; stroke-width: 4; }
+.node.isnew .pulse { fill: none; stroke: var(--new); stroke-width: 3; animation: pulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
+.newtag { fill: var(--new); }
+.newtag-t { fill: #3a2c00 !important; font-size: 10px !important; font-weight: 700; }
+.node text { fill: var(--text); font-size: 12px; text-anchor: middle; }
+.node text.sub { fill: var(--muted); font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; }
+.node .dot { stroke: var(--panel); stroke-width: 2; }
+.edge { stroke: var(--line); stroke-width: 1.5; }
+.edge.offline { stroke-dasharray: 4 4; stroke: var(--bad); opacity: .6; }
+.edge.isnew { stroke: var(--new); stroke-width: 2.5; }
+.legend { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 12px; max-width: calc(100% - 24px); background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 8px 10px; border-radius: 8px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.legend span.dim { opacity: .35; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.mapctl { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.mapctl button { width: 32px; height: 32px; padding: 0; justify-content: center; }
+
+/* Tabelle */
+.tablewrap { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 900px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); cursor: pointer; background: var(--panel-2); position: sticky; top: 0; }
+th.sorted::after { content: " ▲"; font-size: 9px; }
+th.sorted.desc::after { content: " ▼"; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--accent-soft); }
+tbody tr.offline td { background: var(--bad-bg); color: var(--bad); }
+tbody tr.offline td a { color: var(--bad); }
+tbody tr.isnew td { background: var(--new-bg); color: var(--new-text); }
+tbody tr.isnew td:first-child { box-shadow: inset 4px 0 0 var(--new); }
+tbody tr.offline td:first-child { box-shadow: inset 4px 0 0 var(--bad); }
+tbody tr.isnew:hover td, tbody tr.offline:hover td { filter: brightness(.97); }
+.badge.new { background: var(--new); color: #3a2c00; font-weight: 700; }
+.badge.off { background: var(--bad); color: #fff; font-weight: 600; }
+.stats .newc { color: var(--new-text); background: var(--new-bg); padding: 0 8px; border-radius: 99px; }
+.stats .offc { color: var(--bad); }
+td.name { font-weight: 600; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.status { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--bad); }
+.status.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 99px; font-size: 12px; background: var(--panel-2); }
+.tag svg { width: 14px; height: 14px; }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--panel-2); color: var(--muted); margin-left: 6px; font-weight: 500; }
+
+/* Detail */
+.drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(480px, 100%); background: var(--panel); border-left: 1px solid var(--border); box-shadow: var(--shadow); transform: translateX(105%); transition: transform .22s ease; z-index: 20; display: flex; flex-direction: column; }
+.drawer.open { transform: none; }
+.dhead { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); display: flex; gap: 14px; align-items: flex-start; }
+.dicon { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.dicon svg { width: 28px; height: 28px; color: #fff; }
+.dhead h2 { margin: 0; font-size: 18px; word-break: break-word; }
+.dhead .sub { color: var(--muted); font-size: 13px; }
+.close { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; }
+.dbody { overflow-y: auto; padding: 6px 20px 30px; }
+.dbody h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 20px 0 8px; }
+dl { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; word-break: break-all; }
+.svc { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; }
+.svc .t { color: var(--muted); font-size: 12px; }
+.svc details { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.ports { display: flex; flex-wrap: wrap; gap: 6px; }
+.port { background: var(--accent-soft); color: var(--text); border-radius: 6px; padding: 3px 8px; font-size: 12.5px; }
+.port b { font-family: ui-monospace, Menlo, monospace; }
+.muted { color: var(--muted); }
+.webs { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+a.web { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px 2px 7px; border-radius: 99px;
+  background: var(--accent-soft); color: var(--accent); text-decoration: none; font-size: 12.5px; border: 1px solid transparent; max-width: 220px; }
+a.web:hover { border-color: var(--accent); }
+a.web svg { width: 13px; height: 13px; flex: none; }
+a.web .wt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.web .wp { font-family: ui-monospace, Menlo, monospace; font-size: 11px; opacity: .75; }
+td .webs { flex-wrap: nowrap; }
+td a.web { max-width: 170px; }
+.dbody .webs { display: flex; }
+.dbody a.web { max-width: 100%; }
+.alias { display: flex; gap: 6px; }
+.alias select { flex: 1; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.alias input { flex: 1; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 15; }
+.backdrop.open { opacity: 1; pointer-events: auto; }
+
+@media (max-width: 700px) {
+  header { padding: 12px 16px; } main { padding: 12px 16px 30px; }
+  input[type=search] { width: 100%; order: 10; }
+  .mapwrap { height: 70vh; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-router" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 13 5.5 6M17 13l1.5-7M7 16.5h.01M10.5 16.5h.01"/><path d="M9 6.5a4.5 4.5 0 0 1 6 0M10.6 8.4a2 2 0 0 1 2.8 0"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="20" height="7" rx="1.5"/><path d="M6 12.5h.01M9 12.5h.01M12 12.5h.01M15 12.5h.01M18 12.5h.01M6 9V6M18 9V6M6 16v2M18 16v2"/></symbol>
+    <symbol id="i-computer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><rect x="7" y="14" width="10" height="7"/></symbol>
+    <symbol id="i-printer3d" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2.5" width="18" height="19" rx="1.5"/><path d="M3 7h18M9 7v3h6V7M12 10v2.5"/><path d="M7 18.5h10M9 16.5h6"/></symbol>
+    <symbol id="i-tv"viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="1.5"/><path d="m8 2 4 4 4-4"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="14" r="3.2"/><path d="M12 6.5h.01"/></symbol>
+    <symbol id="i-nas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="8" rx="1.5"/><rect x="4" y="13" width="16" height="8" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></symbol>
+    <symbol id="i-iot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
+    <symbol id="i-smarthome" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="15" height="10" rx="2"/><path d="m17 10 5-3v10l-5-3"/><circle cx="8" cy="12" r="2.2"/></symbol>
+    <symbol id="i-unknown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17h.01"/></symbol>
+  </defs>
+</svg>
+
+<header>
+  <h1><svg width="22" height="22" style="color:var(--accent)"><use href="#i-router"/></svg>Heimnetz</h1>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <input type="search" id="q" placeholder="Suchen: Name, IP, MAC, Hersteller…">
+  <div class="tabs" role="tablist">
+    <button data-view="map" class="active">Karte</button>
+    <button data-view="table">Tabelle</button>
+  </div>
+  <button class="btn primary" id="scanBtn">Jetzt scannen</button>
+</header>
+<div id="err"></div>
+
+<main>
+  <section class="view active" id="view-map">
+    <div class="mapwrap">
+      <svg id="map"></svg>
+      <div class="mapctl">
+        <button class="btn" id="zin" title="Vergrößern">+</button>
+        <button class="btn" id="zout" title="Verkleinern">−</button>
+        <button class="btn" id="zreset" title="Ansicht zurücksetzen">⟲</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+  </section>
+  <section class="view" id="view-table">
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th data-k="online"></th><th data-k="name">Name</th><th data-k="mdns_name">mDNS (.local)</th>
+          <th data-k="ip">IPv4</th><th data-k="web">Web-Oberfläche</th><th data-k="mac">MAC</th><th data-k="vendor">Hersteller</th>
+          <th data-k="type">Typ</th><th data-k="rtt">Ping</th><th data-k="last_seen">Zuletzt gesehen</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ipNum = ip => (ip || "").split(".").reduce((a, b) => a * 256 + (+b || 0), 0);
+const typeColor = t => `var(--t-${t || "unknown"})`;
+const icon = (t, cls = "") => `<svg class="${cls}"><use href="#i-${t || "unknown"}"/></svg>`;
+const S = { devices: [], meta: {}, q: "", sort: { k: "ip", dir: 1 }, sel: null, hidden: new Set(), probes: {} };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+function ago(ts) {
+  if (!ts) return "–";
+  const s = Math.max(0, Date.now() / 1000 - ts);
+  if (s < 60) return "gerade eben";
+  if (s < 3600) return `vor ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `vor ${Math.floor(s / 3600)} h`;
+  return new Date(ts * 1000).toLocaleString("de-DE");
+}
+const fmtTime = ts => ts ? new Date(ts * 1000).toLocaleString("de-DE") : "–";
+
+/* ---------- Daten laden ---------- */
+let pollTimer;
+async function load() {
+  clearTimeout(pollTimer);
+  try {
+    const r = await fetch("api/devices"); const j = await r.json();
+    S.devices = j.devices; S.meta = j.meta;
+    render();
+  } catch (e) { $("#err").innerHTML = `<div class="banner">Server nicht erreichbar: ${esc(e.message)}</div>`; }
+  pollTimer = setTimeout(load, S.meta.scanning ? 1500 : 20000);
+}
+$("#scanBtn").onclick = async () => { await fetch("api/scan", { method: "POST" }); load(); };
+
+function filtered() {
+  const q = S.q.trim().toLowerCase();
+  return S.devices.filter(d => !q || [d.name, d.alias, d.mdns_name, d.dns_name, d.netbios_name, d.ip, d.mac, d.vendor, d.type_label,
+    (d.upnp || {}).friendlyName, (d.upnp || {}).modelName].some(v => v && String(v).toLowerCase().includes(q)));
+}
+
+function render() {
+  const m = S.meta, n = m.network || {};
+  const on = S.devices.filter(d => d.online).length;
+  $("#stats").innerHTML = `
+    <span>Netz <b class="mono">${esc(n.network || "…")}</b></span>
+    <span>Gateway <b class="mono">${esc(n.gateway || "–")}</b></span>
+    <span><b>${on}</b> online · <span class="${S.devices.length - on ? "offc" : ""}">${S.devices.length - on} offline</span></span>
+    ${S.devices.some(d => d.new) ? `<span class="newc"><b style="color:inherit">${S.devices.filter(d => d.new).length}</b> neu</span>` : ""}
+    <span>${m.scanning ? `<span class="spin"></span> ${esc(m.phase || "Scan läuft")}…` : `Letzter Scan ${ago(m.last_scan)}`}</span>`;
+  const b = $("#scanBtn"); b.disabled = !!m.scanning;
+  b.innerHTML = m.scanning ? `<span class="spin"></span> Scan läuft` : "Jetzt scannen";
+  $("#err").innerHTML = m.error ? `<div class="banner">Scan-Fehler: ${esc(m.error)}</div>` : "";
+  renderTable(); renderMap(); renderLegend();
+  // Detailansicht nicht neu zeichnen, während dort eine Eingabe/Auswahl aktiv ist
+  if (S.sel && !$("#drawer").contains(document.activeElement)) { const d = S.devices.find(x => x.id === S.sel); if (d) renderDrawer(d, false); }
+}
+
+/* ---------- Web-Links ---------- */
+function webLabel(w) {
+  const t = (w.title || "").trim();
+  const proto = w.tls ? "HTTPS" : "HTTP";
+  const std = (w.tls && w.port === 443) || (!w.tls && w.port === 80);
+  return { main: t || proto, port: std ? (t ? proto : "") : ":" + w.port };
+}
+function webLinks(d, max = 99) {
+  let list = d.web || [];
+  if (max < 99) {  // Tabelle: gleiche Oberfläche über HTTP+HTTPS nur einmal, benannte zuerst
+    const seen = new Set();
+    // HTTP bevorzugen: Geräte im Heimnetz haben meist selbstsignierte Zertifikate (Browser-Warnung)
+    list = [...list].sort((a, b) => (!!b.title - !!a.title) || (a.tls - b.tls))
+      .filter(w => { const k = (w.title || "") + (w.title ? "" : w.port); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  if (!list.length) return "";
+  const chips = list.slice(0, max).map(w => { const l = webLabel(w);
+    return `<a class="web" href="${esc(w.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
+      title="${esc(w.url)}${w.server ? " · " + esc(w.server) : ""}${w.status ? " · HTTP " + w.status : ""}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+      <span class="wt">${esc(l.main)}</span>${l.port ? `<span class="wp">${esc(l.port)}</span>` : ""}</a>`; }).join("");
+  return `<span class="webs">${chips}${list.length > max ? `<span class="muted">+${list.length - max}</span>` : ""}</span>`;
+}
+
+/* ---------- Tabelle ---------- */
+function renderTable() {
+  const { k, dir } = S.sort;
+  const val = d => k === "ip" ? ipNum(d.ip) : k === "online" ? +!!d.online : k === "rtt" ? (d.rtt ?? 1e9)
+    : k === "last_seen" ? d.last_seen || 0 : k === "web" ? -(d.web || []).length : String(d[k] ?? "").toLowerCase();
+  const rows = filtered().sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : ipNum(a.ip) - ipNum(b.ip)) * dir; });
+  document.querySelectorAll("th").forEach(th => { th.classList.toggle("sorted", th.dataset.k === k); th.classList.toggle("desc", th.dataset.k === k && dir < 0); });
+  $("#tbody").innerHTML = rows.map(d => `
+    <tr data-id="${esc(d.id)}" class="${d.online ? (d.new ? "isnew" : "") : "offline"}">
+      <td><span class="status ${d.online ? "on" : ""}" title="${d.online ? "online" : "offline"}"></span></td>
+      <td class="name" title="${esc(d.name)}">${esc(d.name)}${d.new ? '<span class="badge new">NEU</span>' : ""}${d.online ? "" : '<span class="badge off">offline</span>'}${d.is_self ? '<span class="badge">dieser Rechner</span>' : ""}${d.is_gateway ? '<span class="badge">Gateway</span>' : ""}</td>
+      <td class="mono">${esc(d.mdns_name || "–")}</td>
+      <td class="mono">${esc(d.ip || "–")}</td>
+      <td>${webLinks(d, 2) || '<span class="muted">–</span>'}</td>
+      <td class="mono">${esc(d.mac || "–")}${d.mac_random ? '<span class="badge" title="Lokal administrierte (zufällige/private) MAC">privat</span>' : ""}</td>
+      <td>${esc(d.vendor || "–")}</td>
+      <td><span class="tag" style="color:${typeColor(d.type)}">${icon(d.type)}<span style="color:var(--text)">${esc(d.type_label || "Unbekannt")}</span></span></td>
+      <td class="mono">${d.rtt != null ? d.rtt + " ms" : "–"}</td>
+      <td>${d.online ? "jetzt" : ago(d.last_seen)}</td>
+    </tr>`).join("") || `<tr><td colspan="10" class="muted">Keine Geräte${S.q ? " passend zur Suche" : " – Scan läuft…"}</td></tr>`;
+}
+document.querySelectorAll("th").forEach(th => th.onclick = () => {
+  const k = th.dataset.k; S.sort = { k, dir: S.sort.k === k ? -S.sort.dir : 1 }; renderTable();
+});
+$("#tbody").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) openDevice(tr.dataset.id); };
+
+/* ---------- Karte ---------- */
+const VB = { x: 0, y: 0, w: 1000, h: 700 };
+let layoutSize = { w: 1000, h: 700 };
+function renderMap() {
+  const svg = $("#map");
+  const all = filtered().filter(d => !S.hidden.has(d.type));
+  const gw = all.find(d => d.is_gateway);
+  const rest = all.filter(d => d !== gw);
+  const order = ["network", "computer", "nas", "phone", "tv", "speaker", "printer", "printer3d", "camera", "smarthome", "iot", "unknown", "router"];
+  rest.sort((a, b) => (order.indexOf(a.type) - order.indexOf(b.type)) || (+b.online - +a.online) || ipNum(a.ip) - ipNum(b.ip));
+
+  // Ringe: Kapazität je Ring aus Umfang / Mindestabstand
+  const spacing = 118, rings = []; let r = 230, i = 0;
+  while (i < rest.length) {
+    const cap = Math.max(6, Math.floor(2 * Math.PI * r / spacing));
+    rings.push({ r, items: rest.slice(i, i + cap) }); i += cap; r += 150;
+  }
+  const R = rings.length ? rings[rings.length - 1].r + 110 : 260;
+  layoutSize = { w: 2 * R, h: 2 * R };
+  const cx = R, cy = R, pos = new Map();
+  if (gw) pos.set(gw.id, [cx, cy]);
+  rings.forEach((ring, ri) => ring.items.forEach((d, k) => {
+    const a = -Math.PI / 2 + (k / ring.items.length) * 2 * Math.PI + (ri % 2 ? Math.PI / ring.items.length : 0);
+    pos.set(d.id, [cx + ring.r * Math.cos(a), cy + ring.r * Math.sin(a)]);
+  }));
+  if (!svg.dataset.vb) resetView();
+
+  const hub = gw ? pos.get(gw.id) : [cx, cy];
+  const edges = rest.map(d => { const [x, y] = pos.get(d.id);
+    return `<line class="edge ${d.online ? (d.new ? "isnew" : "") : "offline"}" x1="${hub[0]}" y1="${hub[1]}" x2="${x}" y2="${y}"/>`; }).join("");
+  const trunc = (s, n) => (s = String(s ?? "")).length > n ? s.slice(0, n - 1) + "…" : s;
+  const node = (d, big) => { const [x, y] = pos.get(d.id), rr = big ? 40 : 28, ic = big ? 40 : 28;
+    const isNew = d.new && d.online;
+    return `<g class="node ${d.online ? "" : "offline"} ${isNew ? "isnew" : ""} ${S.sel === d.id ? "sel" : ""}" data-id="${esc(d.id)}" transform="translate(${x},${y})">
+      <title>${esc(d.name)} – ${esc(d.ip)}${d.mac ? " – " + esc(d.mac) : ""}${isNew ? " – NEU" : ""}${d.online ? "" : " – offline"}</title>
+      ${isNew ? `<circle class="pulse" r="${rr}"/>` : ""}
+      <circle class="halo" r="${rr}" style="stroke:${typeColor(d.type)}"/>
+      <svg x="${-ic / 2}" y="${-ic / 2}" width="${ic}" height="${ic}" style="color:${typeColor(d.type)}"><use href="#i-${d.type || "unknown"}"/></svg>
+      <circle class="dot" cx="${rr * .72}" cy="${-rr * .72}" r="6" fill="${d.online ? "var(--ok)" : "var(--bad)"}"/>
+      ${isNew ? `<rect class="newtag" x="${-rr - 8}" y="${-rr - 6}" width="30" height="15" rx="7.5"/><text class="newtag-t" x="${-rr + 7}" y="${-rr + 5}">NEU</text>` : ""}
+      <text y="${rr + 17}" ${big ? 'style="font-weight:600;font-size:14px"' : ""}>${esc(trunc(d.name, 20))}</text>
+      <text class="sub" y="${rr + 31}">${esc(d.ip)}</text>
+      ${big ? `<text class="sub" y="${rr + 44}">${esc(d.mac || "")}</text>` : ""}
+    </g>`; };
+  const ringsSvg = rings.map(rg => `<circle cx="${cx}" cy="${cy}" r="${rg.r}" fill="none" stroke="var(--border)" stroke-dasharray="2 6"/>`).join("");
+  svg.innerHTML = ringsSvg + edges + rest.map(d => node(d, false)).join("") + (gw ? node(gw, true) : "")
+    + (all.length ? "" : `<text x="${cx}" y="${cy}" text-anchor="middle" fill="var(--muted)">Keine Geräte</text>`);
+}
+function applyVB() { $("#map").setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
+function resetView() {
+  const el = $("#map"), ar = (el.clientWidth || 1000) / (el.clientHeight || 700);
+  let w = layoutSize.w, h = layoutSize.h;
+  if (w / h < ar) w = h * ar; else h = w / ar;
+  Object.assign(VB, { x: (layoutSize.w - w) / 2, y: (layoutSize.h - h) / 2, w, h });
+  el.dataset.vb = 1; applyVB();
+}
+function zoom(f, px = .5, py = .5) {
+  const nw = VB.w * f, nh = VB.h * f;
+  VB.x += (VB.w - nw) * px; VB.y += (VB.h - nh) * py; VB.w = nw; VB.h = nh; applyVB();
+}
+(() => {
+  const svg = $("#map"); let drag = null, moved = false;
+  svg.addEventListener("wheel", e => { e.preventDefault(); const b = svg.getBoundingClientRect();
+    zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height); }, { passive: false });
+  svg.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, vx: VB.x, vy: VB.y }; moved = false; });
+  window.addEventListener("pointermove", e => { if (!drag) return;
+    const s = VB.w / svg.clientWidth, dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { moved = true; svg.classList.add("drag"); }
+    if (moved) { VB.x = drag.vx - dx * s; VB.y = drag.vy - dy * s; applyVB(); } });
+  window.addEventListener("pointerup", () => { drag = null; svg.classList.remove("drag"); });
+  svg.addEventListener("click", e => { if (moved) return; const g = e.target.closest(".node"); if (g) openDevice(g.dataset.id); });
+  $("#zin").onclick = () => zoom(1 / 1.25); $("#zout").onclick = () => zoom(1.25); $("#zreset").onclick = resetView;
+  window.addEventListener("resize", resetView);
+})();
+function renderLegend() {
+  const counts = {}; S.devices.forEach(d => counts[d.type] = (counts[d.type] || 0) + 1);
+  const labels = S.meta.type_labels || {};
+  $("#legend").innerHTML = Object.keys(counts).sort().map(t =>
+    `<span data-t="${t}" class="${S.hidden.has(t) ? "dim" : ""}" title="Ein-/ausblenden"><i style="background:${typeColor(t)}"></i>${esc(labels[t] || t)} (${counts[t]})</span>`).join("");
+}
+$("#legend").onclick = e => { const s = e.target.closest("span[data-t]"); if (!s) return;
+  const t = s.dataset.t; S.hidden.has(t) ? S.hidden.delete(t) : S.hidden.add(t); renderMap(); renderLegend(); };
+
+/* ---------- Detailansicht ---------- */
+function openDevice(id) {
+  const d = S.devices.find(x => x.id === id); if (!d) return;
+  if (d.new) {  // Details angesehen -> nicht mehr "neu"
+    d.new = false; render();
+    fetch(`api/device/${encodeURIComponent(id)}/ack`, { method: "POST" }).catch(() => {});
+  }
+  S.sel = id; renderDrawer(d, true); renderMap();
+  $("#drawer").classList.add("open"); $("#backdrop").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false");
+  if (d.online && !S.probes[id]?.loading) probe(id);
+}
+function closeDrawer() {
+  S.sel = null; $("#drawer").classList.remove("open"); $("#backdrop").classList.remove("open");
+  $("#drawer").setAttribute("aria-hidden", "true"); renderMap();
+}
+$("#backdrop").onclick = closeDrawer;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+
+async function probe(id) {
+  S.probes[id] = { loading: true };
+  const d = S.devices.find(x => x.id === id); if (S.sel === id) renderDrawer(d, false);
+  try {
+    const r = await fetch(`api/device/${encodeURIComponent(id)}/probe`); const data = await r.json();
+    S.probes[id] = { data };
+    const dev = S.devices.find(x => x.id === id); if (dev && data.http) { dev.web = data.http; renderTable(); }
+  }
+  catch (e) { S.probes[id] = { error: e.message }; }
+  if (S.sel === id) renderDrawer(S.devices.find(x => x.id === id), false);
+}
+
+const row = (k, v, mono) => v ? `<dt>${k}</dt><dd class="${mono ? "mono" : ""}">${v}</dd>` : "";
+function renderDrawer(d, scrollTop) {
+  const dr = $("#drawer"), keepScroll = dr.querySelector(".dbody")?.scrollTop || 0;
+  const p = S.probes[d.id] || {}, pd = p.data || d.probe, u = d.upnp || {};
+  const svcs = (d.services || []).map(s => `
+    <div class="svc"><div><b>${esc(s.name)}</b></div>
+      <div class="t mono">${esc(s.type)} · Port ${s.port}</div>
+      ${s.txt?.length ? `<details><summary>TXT-Records (${s.txt.length})</summary><div class="mono">${s.txt.map(esc).join("<br>")}</div></details>` : ""}
+    </div>`).join("");
+  let probeHtml;
+  if (p.loading) probeHtml = `<p class="muted"><span class="spin"></span> Prüfe Ports und Dienste…</p>`;
+  else if (p.error) probeHtml = `<p class="muted">Fehler: ${esc(p.error)}</p>`;
+  else if (pd) probeHtml = `
+    <dl>${row("Ping (3×)", pd.rtt != null ? pd.rtt + " ms" : "keine Antwort", true)}${row("Geprüft", fmtTime(pd.time))}</dl>
+    <h3>Offene Ports</h3>
+    ${pd.ports.length ? `<div class="ports">${pd.ports.map(x => `<span class="port"><b>${x.port}</b> ${esc(x.service)}</span>`).join("")}</div>` : `<p class="muted">Keine der geprüften Standard-Ports offen.</p>`}
+    ${pd.http?.length ? `<h3>Web-Oberflächen (Details)</h3>` + pd.http.map(h => `<div class="svc"><a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.url)}</a>
+       <div class="t">HTTP ${h.status}${h.title ? " · " + esc(h.title) : ""}${h.server ? " · " + esc(h.server) : ""}</div></div>`).join("") : ""}
+    ${pd.ssh ? `<h3>SSH</h3><div class="mono">${esc(pd.ssh)}</div>` : ""}`;
+  else probeHtml = `<p class="muted">${d.online ? "" : "Gerät ist offline. "}Noch nicht geprüft.</p>`;
+
+  dr.innerHTML = `
+    <div class="dhead">
+      <div class="dicon" style="background:${typeColor(d.type)}">${icon(d.type)}</div>
+      <div><h2>${esc(d.name)}</h2>
+        <div class="sub"><span class="status ${d.online ? "on" : ""}"></span> ${d.online ? "online" : "offline · zuletzt " + ago(d.last_seen)} · ${esc(d.type_label || "Unbekannt")}
+        ${d.is_gateway ? " · Gateway" : ""}${d.is_self ? " · dieser Rechner" : ""}</div></div>
+      <button class="close" aria-label="Schließen" onclick="closeDrawer()">×</button>
+    </div>
+    <div class="dbody">
+      <h3>Netzwerk</h3>
+      <dl>
+        ${row("IPv4", esc(d.ip), true)}
+        ${row("Web", webLinks(d) || '<span class="muted">keine Web-Oberfläche gefunden</span>')}
+        ${row("IPv6", (d.ipv6 || []).map(esc).join("<br>"), true)}
+        ${row("MAC", esc(d.mac) + (d.mac_random ? ' <span class="badge">privat/zufällig</span>' : ""), true)}
+        ${row("Hersteller", esc(d.vendor || (d.mac_random ? "– (private MAC, kein Hersteller ableitbar)" : "unbekannt")))}
+        ${row("ARP-Status", esc(d.arp_state), true)}
+        ${row("Ping", d.rtt != null ? d.rtt + " ms" : "", true)}
+      </dl>
+      <h3>Namen</h3>
+      <dl>
+        ${row("DNS", esc(d.dns_name), true)}
+        ${row("mDNS", esc(d.mdns_name), true)}
+        ${row("NetBIOS", esc(d.netbios_name), true)}
+        ${row("UPnP", esc(u.friendlyName))}
+      </dl>
+      <div style="margin-top:10px">
+        <div class="muted" style="font-size:12px;margin-bottom:4px">Eigener Name</div>
+        <form class="alias" onsubmit="saveAlias(event,'${esc(d.id)}')">
+          <input name="alias" value="${esc(d.alias || "")}" placeholder="z. B. Wohnzimmer-TV" maxlength="64">
+          <button class="btn">Speichern</button>
+        </form>
+        <div class="muted" style="font-size:12px;margin:10px 0 4px">Gerätetyp</div>
+        <div class="alias">
+          <select onchange="saveType('${esc(d.id)}', this.value)">
+            <option value="">Automatisch (erkannt: ${esc((S.meta.type_labels || {})[d.type_auto || d.type] || "Unbekannt")})</option>
+            ${Object.entries(S.meta.type_labels || {}).sort((a, b) => a[1].localeCompare(b[1], "de")).map(([k, l]) =>
+              `<option value="${k}" ${d.type_override === k ? "selected" : ""}>${esc(l)}</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      ${Object.keys(u).length > 1 ? `<h3>UPnP-Gerät</h3><dl>
+        ${row("Hersteller", esc(u.manufacturer))}${row("Modell", esc([u.modelName, u.modelNumber].filter(Boolean).join(" ")))}
+        ${row("Beschreibung", esc(u.modelDescription))}${row("Gerätetyp", esc(u.deviceType), true)}
+        ${row("Server", esc(u.server), true)}${row("Seriennr.", esc(u.serialNumber), true)}
+        ${row("Oberfläche", u.presentationURL ? `<a href="${esc(u.presentationURL)}" target="_blank" rel="noopener">${esc(u.presentationURL)}</a>` : "")}
+      </dl>` : ""}
+      ${svcs ? `<h3>mDNS-Dienste (${d.services.length})</h3>${svcs}` : ""}
+      <h3 style="display:flex;align-items:center;gap:8px">Port- &amp; Dienstprüfung
+        ${d.online && !p.loading ? `<button class="btn" style="padding:2px 10px;font-size:12px;margin-left:auto" onclick="probe('${esc(d.id)}')">Erneut prüfen</button>` : ""}</h3>
+      ${probeHtml}
+      <h3>Verlauf</h3>
+      <dl>${row("Erstmals gesehen", fmtTime(d.first_seen))}${row("Zuletzt gesehen", fmtTime(d.last_seen))}${row("Geräte-ID", esc(d.id), true)}</dl>
+    </div>`;
+  const body = dr.querySelector(".dbody"); body.scrollTop = scrollTop ? 0 : keepScroll;
+}
+async function saveType(id, type) {
+  const r = await fetch(`api/device/${encodeURIComponent(id)}/type`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type }) });
+  if (r.ok) { const d = await r.json(); const i = S.devices.findIndex(x => x.id === id); if (i >= 0) S.devices[i] = d; render(); }
+}
+async function saveAlias(e, id) {
+  e.preventDefault();
+  const alias = new FormData(e.target).get("alias");
+  const r = await fetch(`api/device/${encodeURIComponent(id)}/alias`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ alias }) });
+  if (r.ok) { const d = await r.json(); const i = S.devices.findIndex(x => x.id === id); if (i >= 0) S.devices[i] = d; render(); }
+}
+
+/* ---------- Tabs & Suche ---------- */
+function setView(v) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
+  store.set("heimnetz.view", v); if (v === "map") resetView();
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("#q").oninput = e => { S.q = e.target.value; renderTable(); renderMap(); };
+setView(store.get("heimnetz.view") || "map");
+load();
+</script>
+</body>
+</html>
