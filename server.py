@@ -460,6 +460,11 @@ def best_name(dev):
 
 
 # ---------------------------------------------------------------- Scanner
+# Felder, die "Liste neu aufbauen" überleben: eigene Angaben und gelernte Namen
+# (mDNS/NetBIOS/DNS antworten nicht bei jedem Scan, z. B. Handys im Ruhezustand)
+KEEP_ON_RESET = ("alias", "type_override", "mdns_name", "netbios_name", "dns_name", "services")
+
+
 def migrate_v1(old):
     """Alte flache devices.json in Netze aufteilen (nach /24-Subnetz, VPN-Geräte separat).
     Phantom-Einträge ohne MAC, die noch als neu markiert sind, werden verworfen."""
@@ -545,16 +550,16 @@ class Scanner:
 
     def reset_network(self):
         """Geräteliste des aktuellen Netzes verwerfen und neu scannen.
-        Eigene Namen und Gerätetypen bleiben (per Geräte-ID) erhalten."""
+        Eigene Namen, Gerätetypen und gelernte Netzwerknamen bleiben (per Geräte-ID) erhalten –
+        sie werden übernommen, sobald das Gerät wieder auftaucht."""
         with self.lock:
             if self.scanning or not self.network:
                 return False
             n = self.network
             manual = n.setdefault("manual", {})
             for did, d in n["devices"].items():
-                keep = {k: d[k] for k in ("alias", "type_override") if d.get(k)}
-                if keep:
-                    manual[did] = keep
+                # auch ohne gemerkte Felder: ein bekanntes Gerät gilt beim Wiederauftauchen nicht als neu
+                manual[did] = {**manual.get(did, {}), **{k: d[k] for k in KEEP_ON_RESET if d.get(k)}}
             n["devices"] = {}
             # VPN-Geräte: nur den Neu-Status zurücksetzen
             for d in self.ts.values():
@@ -626,7 +631,7 @@ class Scanner:
                 did = mac.replace(":", "") if mac else "ip-" + ip.replace(".", "-")
                 seen_ids.add(did)
                 if did not in devices:
-                    devices[did] = {"id": did, "first_seen": t, "new": not first_run,
+                    devices[did] = {"id": did, "first_seen": t, "new": not (first_run or did in manual),
                                     **manual.get(did, {})}
                 d = devices[did]
                 m = mdns.get(ip, {})

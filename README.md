@@ -22,4 +22,6 @@ Bekannte Geräte werden in `devices.json` gespeichert, so erscheinen auch Offlin
 Jedes Netz (erkannt an der MAC-Adresse des Gateways) hat eine eigene Geräteliste. Wer den Laptop
 z. B. im Makerspace verbindet, bekommt dort eine separate Liste; zurück zu Hause erscheint wieder
 die Heimnetz-Liste, ohne fremde Geräte. **Liste neu aufbauen** verwirft die Liste des aktuellen
-Netzes und scannt komplett neu – eigene Namen und Gerätetypen bleiben erhalten.
+Netzes und scannt komplett neu. Eigene Namen, Gerätetypen und gelernte Netzwerknamen (mDNS,
+NetBIOS, DNS) bleiben erhalten; Geräte, die schon bekannt waren, gelten beim Wiederauftauchen
+nicht als neu.
