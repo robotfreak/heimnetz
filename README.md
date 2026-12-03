@@ -14,6 +14,12 @@ python3 server.py --interval 120      # alle 2 min automatisch scannen (Standard
 und – falls installiert – Tailscale (`tailscale status --json`): VPN-Geräte erscheinen in einem eigenen
 Bereich der Karte, LAN-Geräte im Tailnet werden zusammengeführt (Badge „TS“).
 
+**WLAN in Reichweite:** Über NetworkManager (`nmcli dev wifi list`) werden alle empfangenen Funkzellen
+erfasst und nach SSID gruppiert – links in der Karte, in der Tabelle mit Badge „WLAN“ und Signalstärke.
+WLANs, die ein Gerät aus dem eigenen Netz aussendet (Router, Access Point, Repeater), werden ihm über
+die BSSID zugeordnet. Offene Netze wie `SoundSystem_XXXX` sind meist der Einrichtungsmodus eines Geräts.
+Über die Legende lassen sich WLANs zwischen „alle“, „nur eigene“ und „aus“ umschalten.
+
 **Detailansicht:** Beim Öffnen werden gängige TCP-Ports geprüft, Web-Oberflächen (Titel/Server) und
 SSH-Banner gelesen sowie 3× gepingt. Eigene Gerätenamen lassen sich vergeben.
 

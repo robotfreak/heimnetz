@@ -9,6 +9,7 @@ Start:  python3 server.py            -> http://127.0.0.1:8088
 """
 import argparse
 import csv
+import hashlib
 import html
 import http.client
 import ipaddress
@@ -99,6 +100,9 @@ NAME_TYPES = [
     ("reolink", "camera"), ("camera", "camera"), ("kamera", "camera"),
     ("shelly", "iot"), ("esp32", "iot"), ("esp-", "iot"), ("tasmota", "iot"),
     ("homeassistant", "smarthome"), ("sonos", "speaker"), ("echo", "speaker"),
+    ("soundsystem", "speaker"), ("speaker", "speaker"), ("hp-print", "printer"), ("direct-", "printer"),
+    ("vodafone", "network"), ("telekom", "network"), ("o2-", "network"), ("unify", "network"),
+    ("hotspot", "network"), ("homespot", "network"), ("tp-link", "network"), ("devolo", "network"),
 ]
 
 
@@ -182,6 +186,79 @@ def connection_name(dev):
     if not name or name == "--":
         name = run(["iwgetid", "-r"]).strip()
     return name or None
+
+
+def _nm_split(line):
+    """nmcli -t -e yes: Felder durch ':' getrennt, ':' und '\\' im Wert escaped."""
+    parts, cur, esc_ = [], "", False
+    for ch in line:
+        if esc_:
+            cur += ch
+            esc_ = False
+        elif ch == "\\":
+            esc_ = True
+        elif ch == ":":
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    return parts
+
+
+def wifi_scan():
+    """WLAN-Funkzellen in Reichweite (BSSIDs) über NetworkManager."""
+    out = run(["nmcli", "-t", "-e", "yes", "-f", "IN-USE,BSSID,SSID,MODE,CHAN,FREQ,RATE,SIGNAL,SECURITY",
+               "dev", "wifi", "list", "--rescan", "yes"], timeout=25)
+    cells = []
+    for line in out.splitlines():
+        f = _nm_split(line)
+        if len(f) < 9:
+            continue
+        inuse, bssid, ssid, mode, chan, freq, rate, signal, sec = f[:9]
+        try:
+            mhz = int(freq.split()[0])
+        except (ValueError, IndexError):
+            mhz = 0
+        cells.append({
+            "bssid": bssid.lower(), "ssid": ssid, "in_use": inuse.strip() == "*", "mode": mode,
+            "chan": int(chan) if chan.isdigit() else None, "freq": mhz,
+            "band": "6 GHz" if mhz >= 5925 else "5 GHz" if mhz >= 4900 else "2,4 GHz",
+            "rate": rate, "signal": int(signal) if signal.isdigit() else 0,
+            "security": sec.strip() or None,
+        })
+    return cells
+
+
+def _mac_bytes(mac):
+    try:
+        b = [int(x, 16) for x in mac.split(":")]
+    except (ValueError, AttributeError):
+        return None
+    if len(b) != 6:
+        return None
+    b[0] &= ~0x02  # lokal administrierte Variante (z. B. Gast-WLAN) wie Original behandeln
+    return b
+
+
+def bssid_owner(bssid, devices):
+    """Gerät, zu dem eine BSSID gehört: Router/APs senden mit MACs, die sich von der LAN-MAC
+    nur in einem Byte um wenige Stellen unterscheiden (gleicher Hersteller-Präfix)."""
+    a = _mac_bytes(bssid)
+    if not a:
+        return None
+    best = None
+    for d in devices:
+        b = _mac_bytes(d.get("mac"))
+        if not b or a[:3] != b[:3]:
+            continue
+        diff = [(i, abs(x - y)) for i, (x, y) in enumerate(zip(a, b)) if x != y]
+        if len(diff) > 1 or (diff and diff[0][1] > 8):
+            continue
+        score = diff[0][1] if diff else 0
+        if best is None or score < best[0]:
+            best = (score, d)
+    return best[1] if best else None
 
 
 def ping(ip, count=1, wait=1):
@@ -524,7 +601,7 @@ class Scanner:
         return n["devices"] if n else {}
 
     def _get(self, did):
-        return self.devices.get(did) or self.ts.get(did)
+        return self.devices.get(did) or self.ts.get(did) or (self.network or {}).get("wifi", {}).get(did)
 
     def save(self):
         tmp = STATE_FILE.with_suffix(".tmp")
@@ -560,7 +637,10 @@ class Scanner:
             for did, d in n["devices"].items():
                 # auch ohne gemerkte Felder: ein bekanntes Gerät gilt beim Wiederauftauchen nicht als neu
                 manual[did] = {**manual.get(did, {}), **{k: d[k] for k in KEEP_ON_RESET if d.get(k)}}
+            for did, d in n.get("wifi", {}).items():
+                manual[did] = {**manual.get(did, {}), **{k: d[k] for k in ("alias", "type_override") if d.get(k)}}
             n["devices"] = {}
+            n["wifi"] = {}
             # VPN-Geräte: nur den Neu-Status zurücksetzen
             for d in self.ts.values():
                 d["new"] = False
@@ -586,11 +666,12 @@ class Scanner:
             self.phase = "Netz erkennen"
             net = self.net = detect_network()
             self.phase = "Ping-Sweep, mDNS & UPnP"
-            with ThreadPoolExecutor(3) as ex:
+            with ThreadPoolExecutor(5) as ex:
                 f_ping = ex.submit(ping_sweep, net["network"], net["ip"])
                 f_mdns = ex.submit(mdns_browse)
                 f_ssdp = ex.submit(ssdp_discover, net["ip"])
                 f_ts = ex.submit(tailscale_status)
+                f_wifi = ex.submit(wifi_scan)
                 rtts, (mdns, mdns_v6), ssdp = f_ping.result(), f_mdns.result(), f_ssdp.result()
                 self.tailnet, ts_nodes = f_ts.result()
             self.phase = "ARP-Tabelle"
@@ -663,6 +744,7 @@ class Scanner:
                 apply_type(d)
                 d["name"] = best_name(d)
             self._merge_tailscale(ts_nodes, netw, seen_ids, first_run, t)
+            self._merge_wifi(f_wifi.result(), netinfo, t)
             for did, d in list(devices.items()) + list(self.ts.items()):
                 if did not in seen_ids:
                     d["online"] = False
@@ -731,12 +813,67 @@ class Scanner:
             apply_type(d)
             d["name"] = d.get("alias") or n_name(d)
 
+    def _merge_wifi(self, cells, netinfo, t):
+        """WLANs in Reichweite: je SSID ein Eintrag (versteckte Netze je BSSID), mit allen
+        Funkzellen und – falls erkennbar – dem LAN-Gerät, das sie aussendet."""
+        wifi = netinfo.setdefault("wifi", {})
+        first = not wifi
+        lan = list(netinfo["devices"].values())
+        groups = {}
+        for c in cells:
+            o = bssid_owner(c["bssid"], lan)
+            c["owner"] = o["id"] if o else None
+            c["vendor"] = self.oui.lookup(c["bssid"]) or self.oui.lookup(
+                ":".join(f"{x:02x}" for x in _mac_bytes(c["bssid"])))
+            # gleiche SSID von verschiedenen Besitzern (z. B. "Vodafone Hotspot" vom eigenen
+            # Router und vom Nachbarn) getrennt halten
+            key = ("ssid:" + c["ssid"] + ("|" + c["owner"] if c["owner"] else "")) if c["ssid"] \
+                else "bssid:" + c["bssid"]
+            groups.setdefault(key, []).append(c)
+        seen = set()
+        for key, cs in groups.items():
+            did = "wifi-" + hashlib.sha1(key.encode()).hexdigest()[:10]
+            seen.add(did)
+            cs.sort(key=lambda c: -c["signal"])
+            top = cs[0]
+            owners = list(dict.fromkeys(c["owner"] for c in cs if c["owner"]))
+            if did not in wifi:
+                # nur gut empfangbare WLANs als "neu" markieren – schwache Nachbarnetze kommen und gehen
+                manual = netinfo.get("manual", {})
+                wifi[did] = {"id": did, "first_seen": t, **manual.get(did, {}),
+                             "new": not (first or did in manual) and top["signal"] >= 40}
+            d = wifi[did]
+            ssid = top["ssid"]
+            d.update({
+                "network": "wifi", "ip": None, "mac": top["bssid"], "vendor": top["vendor"],
+                "mac_random": False, "online": True, "last_seen": t, "missed": 0, "rtt": None,
+                "wifi": {"ssid": ssid, "hidden": not ssid, "security": top["security"],
+                         "open": not any(c["security"] for c in cs),
+                         "own": any(c["in_use"] for c in cs) or (ssid and ssid == netinfo.get("label")),
+                         "signal": top["signal"], "bssids": cs, "owners": owners},
+            })
+            owner = netinfo["devices"].get(owners[0]) if owners else None
+            d["type_auto"] = (owner or {}).get("type") or classify(
+                {"dns_name": ssid, "vendor": top["vendor"]})
+            if d["type_auto"] == "unknown":
+                d["type_auto"] = "network"
+            apply_type(d)
+            d["name"] = d.get("alias") or ssid or f"(verborgenes WLAN {top['bssid']})"
+        for did, d in wifi.items():
+            if did not in seen:
+                d["missed"] = d.get("missed", 0) + 1
+                if d["missed"] >= 3:  # erst nach 3 Scans ohne Empfang als weg markieren
+                    d["online"] = False
+                    d["wifi"]["signal"] = 0
+
     # --- Detail-Probe für ein Gerät
     def probe(self, did):
         d = self._get(did)
         if not d:
             return None
-        ip = d["ip"]
+        ip = d.get("ip")
+        if not ip:
+            return None
 
         def check(port):
             try:
@@ -792,9 +929,10 @@ class Scanner:
         return d
 
     def snapshot(self):
-        ts = [d for d in self.ts.values() if d["tailscale"]["node_id"] not in self.ts_matched]
-        devs = sorted(list(self.devices.values()) + ts, key=lambda d: ip_key(d.get("ip", "0.0.0.0")))
         n = self.network
+        ts = [d for d in self.ts.values() if d["tailscale"]["node_id"] not in self.ts_matched]
+        wifi = list((n or {}).get("wifi", {}).values())
+        devs = sorted(list(self.devices.values()) + ts + wifi, key=lambda d: ip_key(d.get("ip") or "0.0.0.0"))
         nets = [{"key": k, "label": v.get("label"), "subnet": v.get("subnet"), "current": k == self.netkey,
                  "devices": len(v["devices"]), "last_seen": v.get("last_seen")}
                 for k, v in self.store["networks"].items()]

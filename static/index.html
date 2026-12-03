@@ -12,7 +12,7 @@
   --t-router: #2f6fde; --t-network: #4f7fa8; --t-computer: #6b5bd2; --t-phone: #d0569b;
   --t-printer: #c77b1a; --t-tv: #d24e4e; --t-speaker: #b0608c; --t-nas: #3c8c74;
   --t-iot: #2b9aa8; --t-smarthome: #5c9e2e; --t-camera: #8a6d3b; --t-unknown: #8a93a3;
-  --t-printer3d: #e06a2c; --ts: #5b5fc7;
+  --t-printer3d: #e06a2c; --ts: #5b5fc7; --wifi: #0e9686;
   --new: #e0a800; --new-bg: #fff4c2; --new-text: #6b5000;
   --bad: #d93636; --bad-bg: #fde6e6;
 }
@@ -91,6 +91,24 @@ main { padding: 16px 20px 40px; }
 .tstag { fill: var(--ts); }
 .tstag-t { fill: #fff !important; font-size: 9.5px !important; font-weight: 700; }
 .badge.ts { background: var(--ts); color: #fff; }
+.edge.wifi { stroke: var(--wifi); stroke-opacity: .5; }
+.edge.wifilink { stroke: var(--wifi); stroke-opacity: .55; stroke-dasharray: 2 5; stroke-width: 1.5; }
+.edge.wifioff { stroke-opacity: .18; }
+.tshub.wifihub circle { stroke: var(--wifi); }
+.tshub.wifihub svg { color: var(--wifi); }
+.area.wifi { fill: var(--wifi); }
+.wifitag { fill: var(--wifi); }
+.node.foreign { opacity: .62; }
+.node.foreign.sel, .node.foreign:hover { opacity: 1; }
+.badge.wifi { background: var(--wifi); color: #fff; }
+.badge.open { background: var(--new-bg); color: var(--new-text); }
+.sig { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; vertical-align: -1px; margin-right: 5px; }
+.sig i { width: 3px; background: var(--border); border-radius: 1px; display: block; }
+.sig i.on { background: var(--wifi); }
+table.cells { width: 100%; min-width: 0; border-collapse: collapse; font-size: 12px; }
+table.cells th { cursor: default; font-size: 10.5px; }
+table.cells td, table.cells th { padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; position: static; background: none; }
+.legend span.sep { border-left: 1px solid var(--border); padding-left: 12px; }
 .tsip { display: inline-flex; gap: 6px; align-items: center; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
 .tsip i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); display: inline-block; }
 .tsip i.on { background: var(--ok); }
@@ -188,6 +206,7 @@ td a.web { max-width: 170px; }
     <symbol id="i-iot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></symbol>
     <symbol id="i-smarthome" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></symbol>
     <symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="15" height="10" rx="2"/><path d="m17 10 5-3v10l-5-3"/><circle cx="8" cy="12" r="2.2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/></symbol>
     <symbol id="i-unknown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.4M12 17h.01"/></symbol>
   </defs>
 </svg>
@@ -224,7 +243,7 @@ td a.web { max-width: 170px; }
         <thead><tr>
           <th data-k="online"></th><th data-k="name">Name</th><th data-k="mdns_name">mDNS (.local)</th>
           <th data-k="ip">IPv4</th><th data-k="ts">Tailscale</th><th data-k="web">Web-Oberfläche</th><th data-k="mac">MAC</th><th data-k="vendor">Hersteller</th>
-          <th data-k="type">Typ</th><th data-k="rtt">Ping</th><th data-k="last_seen">Zuletzt gesehen</th>
+          <th data-k="type">Typ</th><th data-k="rtt">Ping / Signal</th><th data-k="last_seen">Zuletzt gesehen</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -244,6 +263,11 @@ const icon = (t, cls = "") => `<svg class="${cls}"><use href="#i-${t || "unknown
 const S = { devices: [], meta: {}, q: "", sort: { k: "ip", dir: 1 }, sel: null, hidden: new Set(), probes: {} };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
                 set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+S.wifiMode = store.get("heimnetz.wifi") || "all";   // all | own | none
+const isWifi = d => d.network === "wifi";
+const wifiOwn = d => d.wifi && (d.wifi.own || d.wifi.owners.length);
+const sigBars = p => `<span class="sig" title="Signal ${p} %">${[20, 40, 60, 80].map((t, i) => `<i class="${p > t ? "on" : ""}" style="height:${4 + i * 2.5}px"></i>`).join("")}</span>`;
+const devName = id => (S.devices.find(x => x.id === id) || {}).name || id;
 
 function ago(ts) {
   if (!ts) return "–";
@@ -278,21 +302,23 @@ function closeDrawerIfOpen() { const d = $("#drawer"); if (d.classList.contains(
 
 function filtered() {
   const q = S.q.trim().toLowerCase();
-  return S.devices.filter(d => !q || [d.name, d.alias, d.mdns_name, d.dns_name, d.netbios_name, d.ip, d.mac, d.vendor, d.type_label,
+  return S.devices.filter(d => !isWifi(d) || S.wifiMode === "all" || (S.wifiMode === "own" && wifiOwn(d)))
+    .filter(d => !q || [d.name, (d.wifi || {}).ssid, ...((d.wifi || {}).bssids || []).map(c => c.bssid), d.alias, d.mdns_name, d.dns_name, d.netbios_name, d.ip, d.mac, d.vendor, d.type_label,
     (d.upnp || {}).friendlyName, (d.upnp || {}).modelName,
     (d.tailscale || {}).host, (d.tailscale || {}).dns, (d.tailscale || {}).ipv4, d.tailscale ? "tailscale" : ""].some(v => v && String(v).toLowerCase().includes(q)));
 }
 
 function render() {
   const m = S.meta, n = m.network || {};
-  const on = S.devices.filter(d => d.online).length;
+  const on = S.devices.filter(d => d.online && !isWifi(d)).length, nonWifi = S.devices.filter(d => !isWifi(d)).length;
   const ni = m.netinfo, others = (m.networks || []).filter(x => !x.current);
   $("#stats").innerHTML = `
     ${ni ? `<span title="${others.length ? "Weitere bekannte Netze: " + esc(others.map(x => `${x.label} (${x.devices})`).join(", ")) : ""}">Verbunden mit <b>${esc(ni.label)}</b></span>` : ""}
     <span>Netz <b class="mono">${esc(n.network || "…")}</b></span>
     <span>Gateway <b class="mono">${esc(n.gateway || "–")}</b></span>
     ${S.meta.tailnet ? `<span style="color:var(--ts)">Tailscale <b style="color:inherit">${S.devices.filter(d => d.tailscale?.online).length}</b>/${S.devices.filter(d => d.tailscale).length} online</span>` : ""}
-    <span><b>${on}</b> online · <span class="${S.devices.length - on ? "offc" : ""}">${S.devices.length - on} offline</span></span>
+    ${S.devices.some(isWifi) ? `<span style="color:var(--wifi)">WLAN <b style="color:inherit">${S.devices.filter(d => isWifi(d) && d.online).length}</b> in Reichweite</span>` : ""}
+    <span><b>${on}</b> online · <span class="${nonWifi - on ? "offc" : ""}">${nonWifi - on} offline</span></span>
     ${S.devices.some(d => d.new) ? `<span class="newc"><b style="color:inherit">${S.devices.filter(d => d.new).length}</b> neu</span>` : ""}
     <span>${m.scanning ? `<span class="spin"></span> ${esc(m.phase || "Scan läuft")}…` : `Letzter Scan ${ago(m.last_scan)}`}</span>`;
   const b = $("#scanBtn"); b.disabled = !!m.scanning; $("#resetBtn").disabled = !!m.scanning;
@@ -330,22 +356,24 @@ function webLinks(d, max = 99) {
 /* ---------- Tabelle ---------- */
 function renderTable() {
   const { k, dir } = S.sort;
-  const val = d => k === "ip" ? ipNum(d.ip) : k === "online" ? +!!d.online : k === "rtt" ? (d.rtt ?? 1e9)
+  const val = d => k === "ip" ? ipNum(d.ip) : k === "online" ? +!!d.online : k === "rtt" ? (isWifi(d) ? 1e9 - d.wifi.signal : d.rtt ?? 1e9)
     : k === "last_seen" ? d.last_seen || 0 : k === "web" ? -(d.web || []).length : k === "ts" ? (d.tailscale ? ipNum(d.tailscale.ipv4) : 1e12) : String(d[k] ?? "").toLowerCase();
-  const rows = filtered().sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : ipNum(a.ip) - ipNum(b.ip)) * dir; });
+  // WLANs ohne IP ans Ende (bei IP-Sortierung), sonst normal
+  const rows = filtered().sort((a, b) => { if (k === "ip" && isWifi(a) !== isWifi(b)) return isWifi(a) ? 1 : -1;
+    const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : ipNum(a.ip) - ipNum(b.ip) || (b.wifi?.signal || 0) - (a.wifi?.signal || 0)) * dir; });
   document.querySelectorAll("th").forEach(th => { th.classList.toggle("sorted", th.dataset.k === k); th.classList.toggle("desc", th.dataset.k === k && dir < 0); });
   $("#tbody").innerHTML = rows.map(d => `
     <tr data-id="${esc(d.id)}" class="${d.online ? (d.new ? "isnew" : "") : "offline"}">
       <td><span class="status ${d.online ? "on" : ""}" title="${d.online ? "online" : "offline"}"></span></td>
-      <td class="name" title="${esc(d.name)}">${esc(d.name)}${d.new ? '<span class="badge new">NEU</span>' : ""}${d.online ? "" : '<span class="badge off">offline</span>'}${d.is_self ? '<span class="badge">dieser Rechner</span>' : ""}${d.is_gateway ? '<span class="badge">Gateway</span>' : ""}${d.network === "tailscale" ? '<span class="badge ts">nur VPN</span>' : ""}</td>
+      <td class="name" title="${esc(d.name)}">${esc(d.name)}${d.new ? '<span class="badge new">NEU</span>' : ""}${d.online ? "" : '<span class="badge off">offline</span>'}${d.is_self ? '<span class="badge">dieser Rechner</span>' : ""}${d.is_gateway ? '<span class="badge">Gateway</span>' : ""}${d.network === "tailscale" ? '<span class="badge ts">nur VPN</span>' : ""}${isWifi(d) ? `<span class="badge wifi">WLAN</span>${d.wifi.open ? '<span class="badge open" title="Unverschlüsselt – oft der Einrichtungsmodus eines Geräts">offen</span>' : ""}${d.wifi.owners.length ? `<span class="badge" title="Funkt von diesem Gerät">↳ ${esc(devName(d.wifi.owners[0]))}</span>` : ""}` : ""}</td>
       <td class="mono">${esc(d.mdns_name || "–")}</td>
-      <td class="mono">${d.network === "tailscale" ? '<span class="muted">–</span>' : esc(d.ip || "–")}</td>
+      <td class="mono">${d.network === "tailscale" || isWifi(d) ? '<span class="muted">–</span>' : esc(d.ip || "–")}</td>
       <td>${d.tailscale ? `<span class="tsip" title="${esc(d.tailscale.dns || "")}"><i class="${d.tailscale.online ? "on" : ""}"></i>${esc(d.tailscale.ipv4 || "")}</span>` : '<span class="muted">–</span>'}</td>
       <td>${webLinks(d, 2) || '<span class="muted">–</span>'}</td>
       <td class="mono">${esc(d.mac || "–")}${d.mac_random ? '<span class="badge" title="Lokal administrierte (zufällige/private) MAC">privat</span>' : ""}</td>
       <td>${esc(d.vendor || "–")}</td>
       <td><span class="tag" style="color:${typeColor(d.type)}">${icon(d.type)}<span style="color:var(--text)">${esc(d.type_label || "Unbekannt")}</span></span></td>
-      <td class="mono">${d.rtt != null ? d.rtt + " ms" : "–"}</td>
+      <td class="mono">${isWifi(d) ? (d.online ? sigBars(d.wifi.signal) + d.wifi.signal + " %" : "–") : d.rtt != null ? d.rtt + " ms" : "–"}</td>
       <td>${d.online ? "jetzt" : ago(d.last_seen)}</td>
     </tr>`).join("") || `<tr><td colspan="11" class="muted">Keine Geräte${S.q ? " passend zur Suche" : " – Scan läuft…"}</td></tr>`;
 }
@@ -360,15 +388,19 @@ let layoutSize = { w: 1000, h: 700 };
 function renderMap() {
   const svg = $("#map");
   const all = filtered().filter(d => !S.hidden.has(d.type));
-  const lanAll = all.filter(d => d.network !== "tailscale");
+  const lanAll = all.filter(d => d.network !== "tailscale" && !isWifi(d));
   const tsOnly = all.filter(d => d.network === "tailscale");
+  const wifis = all.filter(isWifi);
   const tsLan = lanAll.filter(d => d.tailscale);           // LAN-Geräte, die auch im Tailnet sind
   const showTs = !!S.meta.tailnet && (tsOnly.length || tsLan.length);
+  const showWifi = wifis.length > 0;
   const gw = lanAll.find(d => d.is_gateway);
   const rest = lanAll.filter(d => d !== gw);
   const order = ["network", "computer", "nas", "phone", "tv", "speaker", "printer", "printer3d", "camera", "smarthome", "iot", "unknown", "router"];
   const sorter = (a, b) => (order.indexOf(a.type) - order.indexOf(b.type)) || (+b.online - +a.online) || ipNum(a.ip) - ipNum(b.ip);
   rest.sort(sorter); tsOnly.sort(sorter);
+  // WLANs: eigene/zugeordnete innen, nach Signalstärke
+  wifis.sort((a, b) => (+!!wifiOwn(b) - +!!wifiOwn(a)) || (+b.online - +a.online) || b.wifi.signal - a.wifi.signal);
 
   // Ringe: Kapazität je Ring aus Umfang / Mindestabstand
   const spacing = 118;
@@ -376,12 +408,12 @@ function renderMap() {
     while (i < items.length) { const cap = Math.max(6, Math.floor(2 * Math.PI * r / spacing));
       rings.push({ r, items: items.slice(i, i + cap) }); i += cap; r += 150; }
     return rings; };
-  const rings = makeRings(rest, 230), tsRings = showTs ? makeRings(tsOnly, 190) : [];
-  const R = rings.length ? rings[rings.length - 1].r + 110 : 260;
-  const RT = showTs ? (tsRings.length ? tsRings[tsRings.length - 1].r + 110 : 200) : 0;
-  const H = Math.max(R, RT), gap = showTs ? 60 : 0;
-  const cx = R, cy = H, tcx = 2 * R + gap + RT, tcy = H;
-  const newSize = { w: 2 * R + gap + 2 * RT, h: 2 * H };
+  const rings = makeRings(rest, 230), tsRings = showTs ? makeRings(tsOnly, 190) : [], wRings = showWifi ? makeRings(wifis, 190) : [];
+  const outer = (rs, base) => rs.length ? rs[rs.length - 1].r + 110 : base;
+  const R = outer(rings, 260), RT = showTs ? outer(tsRings, 200) : 0, RW = showWifi ? outer(wRings, 200) : 0;
+  const H = Math.max(R, RT, RW), gapT = showTs ? 60 : 0, gapW = showWifi ? 60 : 0;
+  const wcx = RW, cx = 2 * RW + gapW + R, tcx = cx + R + gapT + RT, cy = H, tcy = H, wcy = H;
+  const newSize = { w: 2 * RW + gapW + 2 * R + gapT + 2 * RT, h: 2 * H };
   const sizeChanged = newSize.w !== layoutSize.w || newSize.h !== layoutSize.h;
   layoutSize = newSize;
   const pos = new Map();
@@ -390,37 +422,41 @@ function renderMap() {
     const a = -Math.PI / 2 + (k / ring.items.length) * 2 * Math.PI + (ri % 2 ? Math.PI / ring.items.length : 0);
     pos.set(d.id, [x0 + ring.r * Math.cos(a), y0 + ring.r * Math.sin(a)]);
   }));
-  place(rings, cx, cy); place(tsRings, tcx, tcy);
+  place(rings, cx, cy); place(tsRings, tcx, tcy); place(wRings, wcx, wcy);
   if (!svg.dataset.vb || sizeChanged) resetView();
 
   const hub = gw ? pos.get(gw.id) : [cx, cy];
   const edgeCls = d => d.online ? (d.new ? "isnew" : "") : "offline";
-  const edges = rest.map(d => { const [x, y] = pos.get(d.id);
-      return `<line class="edge ${edgeCls(d)}" x1="${hub[0]}" y1="${hub[1]}" x2="${x}" y2="${y}"/>`; }).join("")
-    + tsOnly.map(d => { const [x, y] = pos.get(d.id);
-      return `<line class="edge ts ${d.online ? "" : "tsoff"}" x1="${tcx}" y1="${tcy}" x2="${x}" y2="${y}"/>`; }).join("")
-    + (showTs ? tsLan.filter(d => pos.has(d.id)).map(d => { const [x, y] = pos.get(d.id);
-      return `<line class="edge tslink ${d.tailscale.online ? "" : "tsoff"}" x1="${tcx}" y1="${tcy}" x2="${x}" y2="${y}"/>`; }).join("") : "");
+  const line = (cls, [x1, y1], [x2, y2]) => `<line class="edge ${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  const edges = rest.map(d => line(edgeCls(d), hub, pos.get(d.id))).join("")
+    + tsOnly.map(d => line(`ts ${d.online ? "" : "tsoff"}`, [tcx, tcy], pos.get(d.id))).join("")
+    + (showTs ? tsLan.filter(d => pos.has(d.id)).map(d => line(`tslink ${d.tailscale.online ? "" : "tsoff"}`, [tcx, tcy], pos.get(d.id))).join("") : "")
+    + wifis.map(d => line(`wifi ${d.online ? "" : "wifioff"}`, [wcx, wcy], pos.get(d.id))).join("")
+    // WLAN -> Gerät, das es aussendet (Router, Access Point …)
+    + wifis.flatMap(d => d.wifi.owners.filter(o => pos.has(o)).map(o => line(`wifilink ${d.online ? "" : "wifioff"}`, pos.get(d.id), pos.get(o)))).join("");
   const trunc = (s, n) => (s = String(s ?? "")).length > n ? s.slice(0, n - 1) + "…" : s;
   const node = (d, big) => { const [x, y] = pos.get(d.id), rr = big ? 40 : 28, ic = big ? 40 : 28;
-    const isNew = d.new && d.online, ts = d.tailscale;
-    return `<g class="node ${d.online ? "" : "offline"} ${isNew ? "isnew" : ""} ${S.sel === d.id ? "sel" : ""}" data-id="${esc(d.id)}" transform="translate(${x},${y})">
-      <title>${esc(d.name)} – ${esc(d.ip)}${d.mac ? " – " + esc(d.mac) : ""}${ts && d.network !== "tailscale" ? " – Tailscale " + esc(ts.ipv4) : ""}${isNew ? " – NEU" : ""}${d.online ? "" : " – offline"}</title>
+    const isNew = d.new && d.online, ts = d.tailscale, w = d.wifi;
+    const sub = w ? (d.online ? `${w.signal} % · ${[...new Set(w.bssids.map(c => c.band))].join(" / ")}` : "nicht in Reichweite") : d.ip;
+    return `<g class="node ${d.online ? "" : "offline"} ${isNew ? "isnew" : ""} ${w && !wifiOwn(d) ? "foreign" : ""} ${S.sel === d.id ? "sel" : ""}" data-id="${esc(d.id)}" transform="translate(${x},${y})">
+      <title>${esc(d.name)}${w ? ` – WLAN${w.open ? " (offen)" : ""} – ${w.bssids.length} Funkzelle(n)${w.owners.length ? " – von " + esc(devName(w.owners[0])) : ""}` : " – " + esc(d.ip)}${d.mac && !w ? " – " + esc(d.mac) : ""}${ts && d.network !== "tailscale" ? " – Tailscale " + esc(ts.ipv4) : ""}${isNew ? " – NEU" : ""}${d.online ? "" : " – offline"}</title>
       ${isNew ? `<circle class="pulse" r="${rr}"/>` : ""}
       <circle class="halo" r="${rr}" style="stroke:${typeColor(d.type)}"/>
       <svg x="${-ic / 2}" y="${-ic / 2}" width="${ic}" height="${ic}" style="color:${typeColor(d.type)}"><use href="#i-${d.type || "unknown"}"/></svg>
       <circle class="dot" cx="${rr * .72}" cy="${-rr * .72}" r="6" fill="${d.online ? "var(--ok)" : "var(--bad)"}"/>
       ${isNew ? `<rect class="newtag" x="${-rr - 8}" y="${-rr - 6}" width="30" height="15" rx="7.5"/><text class="newtag-t" x="${-rr + 7}" y="${-rr + 5}">NEU</text>` : ""}
       ${ts && d.network !== "tailscale" ? `<rect class="tstag" x="${-rr - 6}" y="${rr * .45}" width="22" height="14" rx="7"/><text class="tstag-t" x="${-rr + 5}" y="${rr * .45 + 10.5}">TS</text>` : ""}
+      ${w ? `<circle class="wifitag" cx="${-rr * .72}" cy="${rr * .72}" r="9"/><svg x="${-rr * .72 - 6.5}" y="${rr * .72 - 7}" width="13" height="13" style="color:#fff"><use href="#i-wifi"/></svg>` : ""}
       <text y="${rr + 17}" ${big ? 'style="font-weight:600;font-size:14px"' : ""}>${esc(trunc(d.name, 20))}</text>
-      <text class="sub" y="${rr + 31}">${esc(d.ip)}</text>
+      <text class="sub" y="${rr + 31}">${esc(sub)}</text>
       ${big ? `<text class="sub" y="${rr + 44}">${esc(d.mac || "")}</text>` : ""}
     </g>`; };
-  const ringsSvg = rings.map(rg => `<circle cx="${cx}" cy="${cy}" r="${rg.r}" fill="none" stroke="var(--border)" stroke-dasharray="2 6"/>`).join("")
-    + tsRings.map(rg => `<circle cx="${tcx}" cy="${tcy}" r="${rg.r}" fill="none" stroke="var(--ts)" stroke-opacity=".35" stroke-dasharray="2 6"/>`).join("");
-  const areas = showTs ? `
+  const ringC = (rs, x, y, col, op) => rs.map(rg => `<circle cx="${x}" cy="${y}" r="${rg.r}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-dasharray="2 6"/>`).join("");
+  const ringsSvg = ringC(rings, cx, cy, "var(--border)", 1) + ringC(tsRings, tcx, tcy, "var(--ts)", .35) + ringC(wRings, wcx, wcy, "var(--wifi)", .35);
+  const areas = showTs || showWifi ? `
     <text class="area" x="${cx}" y="${cy - R + 34}">${esc(S.meta.netinfo?.label || "Heimnetz")} · ${esc((S.meta.network || {}).network || "")}</text>
-    <text class="area ts" x="${tcx}" y="${tcy - RT + 34}">Tailscale-VPN</text>` : "";
+    ${showTs ? `<text class="area ts" x="${tcx}" y="${tcy - RT + 34}">Tailscale-VPN</text>` : ""}
+    ${showWifi ? `<text class="area wifi" x="${wcx}" y="${wcy - RW + 34}">WLAN in Reichweite</text>` : ""}` : "";
   const tsHub = showTs ? `<g class="tshub" transform="translate(${tcx},${tcy})">
       <title>Tailscale-Tailnet ${esc(S.meta.tailnet.magic_dns || "")}</title>
       <circle r="40"/>
@@ -428,8 +464,15 @@ function renderMap() {
       <text y="57" style="font-weight:600;font-size:14px">Tailscale</text>
       <text class="sub" y="71">${esc(S.meta.tailnet.magic_dns || "")}</text>
     </g>` : "";
-  svg.innerHTML = areas + ringsSvg + edges + tsHub + rest.map(d => node(d, false)).join("")
-    + tsOnly.map(d => node(d, false)).join("") + (gw ? node(gw, true) : "")
+  const wHub = showWifi ? `<g class="tshub wifihub" transform="translate(${wcx},${wcy})">
+      <title>WLAN-Funkzellen, die dieser Rechner empfängt</title>
+      <circle r="40"/>
+      <svg x="-20" y="-20" width="40" height="40"><use href="#i-wifi"/></svg>
+      <text y="57" style="font-weight:600;font-size:14px">WLAN</text>
+      <text class="sub" y="71">${wifis.filter(d => d.online).length} Netze empfangen</text>
+    </g>` : "";
+  svg.innerHTML = areas + ringsSvg + edges + tsHub + wHub + rest.map(d => node(d, false)).join("")
+    + tsOnly.map(d => node(d, false)).join("") + wifis.map(d => node(d, false)).join("") + (gw ? node(gw, true) : "")
     + (all.length ? "" : `<text x="${cx}" y="${cy}" text-anchor="middle" fill="var(--muted)">Keine Geräte</text>`);
 }
 function applyVB() { $("#map").setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`); }
@@ -459,12 +502,18 @@ function zoom(f, px = .5, py = .5) {
   window.addEventListener("resize", resetView);
 })();
 function renderLegend() {
-  const counts = {}; S.devices.forEach(d => counts[d.type] = (counts[d.type] || 0) + 1);
+  const counts = {}; S.devices.filter(d => !isWifi(d)).forEach(d => counts[d.type] = (counts[d.type] || 0) + 1);
   const labels = S.meta.type_labels || {};
+  const modes = { all: "alle", own: "nur eigene", none: "aus" }, nw = S.devices.filter(isWifi).length;
   $("#legend").innerHTML = Object.keys(counts).sort().map(t =>
-    `<span data-t="${t}" class="${S.hidden.has(t) ? "dim" : ""}" title="Ein-/ausblenden"><i style="background:${typeColor(t)}"></i>${esc(labels[t] || t)} (${counts[t]})</span>`).join("");
+    `<span data-t="${t}" class="${S.hidden.has(t) ? "dim" : ""}" title="Ein-/ausblenden"><i style="background:${typeColor(t)}"></i>${esc(labels[t] || t)} (${counts[t]})</span>`).join("")
+    + (nw ? `<span class="sep" data-wifi title="WLANs: alle / nur eigene (dein Netz und WLANs deiner Geräte) / ausblenden"><svg width="13" height="13" style="color:var(--wifi)"><use href="#i-wifi"/></svg>WLAN: <b style="color:var(--text)">${modes[S.wifiMode]}</b></span>` : "");
 }
-$("#legend").onclick = e => { const s = e.target.closest("span[data-t]"); if (!s) return;
+$("#legend").onclick = e => {
+  if (e.target.closest("span[data-wifi]")) {
+    S.wifiMode = { all: "own", own: "none", none: "all" }[S.wifiMode]; store.set("heimnetz.wifi", S.wifiMode);
+    renderMap(); renderLegend(); renderTable(); return; }
+  const s = e.target.closest("span[data-t]"); if (!s) return;
   const t = s.dataset.t; S.hidden.has(t) ? S.hidden.delete(t) : S.hidden.add(t); renderMap(); renderLegend(); };
 
 /* ---------- Detailansicht ---------- */
@@ -476,7 +525,7 @@ function openDevice(id) {
   }
   S.sel = id; renderDrawer(d, true); renderMap();
   $("#drawer").classList.add("open"); $("#backdrop").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false");
-  if (d.online && !S.probes[id]?.loading) probe(id);
+  if (d.online && d.ip && !S.probes[id]?.loading) probe(id);
 }
 function closeDrawer() {
   S.sel = null; $("#drawer").classList.remove("open"); $("#backdrop").classList.remove("open");
@@ -527,6 +576,7 @@ function renderDrawer(d, scrollTop) {
       <button class="close" aria-label="Schließen" onclick="closeDrawer()">×</button>
     </div>
     <div class="dbody">
+      ${isWifi(d) ? wifiSection(d) : `
       <h3>Netzwerk</h3>
       <dl>
         ${row("IPv4", esc(d.ip), true)}
@@ -536,7 +586,7 @@ function renderDrawer(d, scrollTop) {
         ${row("Hersteller", esc(d.vendor || (d.mac_random ? "– (private MAC, kein Hersteller ableitbar)" : "unbekannt")))}
         ${row("ARP-Status", esc(d.arp_state), true)}
         ${row("Ping", d.rtt != null ? d.rtt + " ms" : "", true)}
-      </dl>
+      </dl>`}
       ${d.tailscale ? (() => { const t = d.tailscale; const fmtB = b => b == null ? "" : b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : (b / 1e3).toFixed(0) + " kB";
         return `<h3>Tailscale-VPN</h3><dl>
         ${row("Status", `<span class="status ${t.online ? "on" : ""}"></span> ${t.online ? "online" : "offline" + (t.last_seen ? " · zuletzt " + ago(t.last_seen) : "")}`)}
@@ -552,13 +602,13 @@ function renderDrawer(d, scrollTop) {
         ${row("Hinzugefügt", t.created ? fmtTime(t.created) : "")}
         ${row("Schlüssel läuft ab", t.key_expiry ? fmtTime(t.key_expiry) : "")}
         </dl>`; })() : ""}
-      <h3>Namen</h3>
+      ${isWifi(d) ? "" : `<h3>Namen</h3>
       <dl>
         ${row("DNS", esc(d.dns_name), true)}
         ${row("mDNS", esc(d.mdns_name), true)}
         ${row("NetBIOS", esc(d.netbios_name), true)}
         ${row("UPnP", esc(u.friendlyName))}
-      </dl>
+      </dl>`}
       <div style="margin-top:10px">
         <div class="muted" style="font-size:12px;margin-bottom:4px">Eigener Name</div>
         <form class="alias" onsubmit="saveAlias(event,'${esc(d.id)}')">
@@ -581,13 +631,36 @@ function renderDrawer(d, scrollTop) {
         ${row("Oberfläche", u.presentationURL ? `<a href="${esc(u.presentationURL)}" target="_blank" rel="noopener">${esc(u.presentationURL)}</a>` : "")}
       </dl>` : ""}
       ${svcs ? `<h3>mDNS-Dienste (${d.services.length})</h3>${svcs}` : ""}
-      <h3 style="display:flex;align-items:center;gap:8px">Port- &amp; Dienstprüfung
+      ${isWifi(d) ? "" : `<h3 style="display:flex;align-items:center;gap:8px">Port- &amp; Dienstprüfung
         ${d.online && !p.loading ? `<button class="btn" style="padding:2px 10px;font-size:12px;margin-left:auto" onclick="probe('${esc(d.id)}')">Erneut prüfen</button>` : ""}</h3>
-      ${probeHtml}
+      ${probeHtml}`}
       <h3>Verlauf</h3>
       <dl>${row("Erstmals gesehen", fmtTime(d.first_seen))}${row("Zuletzt gesehen", fmtTime(d.last_seen))}${row("Geräte-ID", esc(d.id), true)}</dl>
     </div>`;
   const body = dr.querySelector(".dbody"); body.scrollTop = scrollTop ? 0 : keepScroll;
+}
+function wifiSection(d) {
+  const w = d.wifi;
+  const owners = w.owners.map(o => `<a href="#" onclick="event.preventDefault();openDevice('${esc(o)}')">${esc(devName(o))}</a>`).join(", ");
+  const sec = w.open ? '<span class="badge open">offen, unverschlüsselt</span>' : esc(w.security);
+  const hint = w.own ? "Das ist dein WLAN – dieser Rechner ist gerade damit verbunden."
+    : w.owners.length ? "Dieses WLAN wird von einem Gerät aus deinem Netz ausgesendet."
+    : w.open ? "Offenes WLAN ohne Passwort. Netze wie „Gerät_XXXX“ sind oft der Einrichtungsmodus eines Geräts (Lautsprecher, Drucker, Kamera), das noch nicht oder nicht mehr mit deinem WLAN verbunden ist."
+    : "Fremdes WLAN in Reichweite, z. B. aus der Nachbarschaft – kein Gerät aus deinem Netz sendet es.";
+  return `<h3>WLAN</h3>
+    <p class="muted" style="font-size:12.5px;margin:0 0 8px">${hint}</p>
+    <dl>
+      ${row("SSID", w.hidden ? '<span class="muted">verborgen</span>' : esc(w.ssid))}
+      ${row("Status", d.online ? `${sigBars(w.signal)} ${w.signal} % Signal` : "nicht in Reichweite · zuletzt " + ago(d.last_seen))}
+      ${row("Sicherheit", sec || "–")}
+      ${row("Ausgesendet von", owners)}
+      ${row("Hersteller", esc(d.vendor || ""))}
+    </dl>
+    <h3>Funkzellen (${w.bssids.length})</h3>
+    <table class="cells"><thead><tr><th>BSSID</th><th>Band</th><th>Kanal</th><th>Signal</th><th>Rate</th></tr></thead><tbody>
+      ${w.bssids.map(c => `<tr title="${esc(c.vendor || "")}${c.owner ? " – " + esc(devName(c.owner)) : ""}"><td class="mono">${esc(c.bssid)}${c.in_use ? ' <span class="badge">verbunden</span>' : ""}</td>
+        <td>${esc(c.band)}</td><td class="mono">${c.chan ?? "–"}</td><td>${sigBars(c.signal)}${c.signal} %</td><td class="mono">${esc(c.rate)}</td></tr>`).join("")}
+    </tbody></table>`;
 }
 async function saveType(id, type) {
   const r = await fetch(`api/device/${encodeURIComponent(id)}/type`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type }) });
