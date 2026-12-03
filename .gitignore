@@ -2,3 +2,4 @@ devices.json
 *.tmp
 __pycache__/
 *.pyc
+devices.*.json

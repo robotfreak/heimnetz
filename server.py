@@ -175,6 +175,15 @@ def detect_network():
             "network": str(net), "mac": mac, "hostname": socket.gethostname()}
 
 
+def connection_name(dev):
+    """Name der aktiven Verbindung (z. B. WLAN-SSID) – für die Netzwerk-Beschriftung."""
+    m = re.search(r"GENERAL.CONNECTION:(.+)", run(["nmcli", "-t", "-f", "GENERAL.CONNECTION", "dev", "show", dev]))
+    name = m.group(1).strip() if m else ""
+    if not name or name == "--":
+        name = run(["iwgetid", "-r"]).strip()
+    return name or None
+
+
 def ping(ip, count=1, wait=1):
     out = run(["ping", "-n", "-c", str(count), "-W", str(wait), ip], timeout=count * wait + 3)
     times = [float(t) for t in re.findall(r"time=([\d.]+)", out)]
@@ -451,6 +460,33 @@ def best_name(dev):
 
 
 # ---------------------------------------------------------------- Scanner
+def migrate_v1(old):
+    """Alte flache devices.json in Netze aufteilen (nach /24-Subnetz, VPN-Geräte separat).
+    Phantom-Einträge ohne MAC, die noch als neu markiert sind, werden verworfen."""
+    store = {"version": 2, "networks": {}, "tailscale": {}}
+    groups = {}
+    for did, d in old.items():
+        if d.get("network") == "tailscale" or did.startswith("ts-"):
+            store["tailscale"][did] = d
+        elif did.startswith("ip-") and d.get("new"):
+            continue
+        elif d.get("ip"):
+            subnet = str(ipaddress.ip_interface(d["ip"] + "/24").network)
+            groups.setdefault(subnet, {})[did] = d
+    for subnet, devs in groups.items():
+        gw = next((d for d in devs.values() if d.get("is_gateway") and d.get("mac")), None)
+        key = gw["mac"].replace(":", "") if gw else "net-" + subnet
+        if not gw:  # fremdes Netz aus der alten, vermischten Liste: nichts mehr als "neu" markieren
+            for d in devs.values():
+                d["new"] = False
+        store["networks"][key] = {
+            "subnet": subnet, "gateway": gw["ip"] if gw else None,
+            "gateway_mac": gw["mac"] if gw else None, "label": subnet,
+            "first_seen": min(d.get("first_seen") or 0 for d in devs.values()),
+            "last_seen": max(d.get("last_seen") or 0 for d in devs.values()), "devices": devs}
+    return store
+
+
 class Scanner:
     def __init__(self, interval):
         self.interval = interval
@@ -462,17 +498,69 @@ class Scanner:
         self.net = None
         self.error = None
         self.tailnet = None
-        self.devices = {}
+        self.netkey = None          # Schlüssel des aktuell verbundenen Netzes
+        self.ts_matched = set()     # Tailscale-Knoten, die gerade einem LAN-Gerät zugeordnet sind
+        self.store = {"version": 2, "networks": {}, "tailscale": {}}
         if STATE_FILE.exists():
             try:
-                self.devices = json.loads(STATE_FILE.read_text())
-            except json.JSONDecodeError:
+                data = json.loads(STATE_FILE.read_text())
+                self.store = data if data.get("version") == 2 else migrate_v1(data)
+            except (json.JSONDecodeError, AttributeError):
                 pass
+        self.ts = self.store["tailscale"]
+
+    @property
+    def network(self):
+        return self.store["networks"].get(self.netkey)
+
+    @property
+    def devices(self):
+        n = self.network
+        return n["devices"] if n else {}
+
+    def _get(self, did):
+        return self.devices.get(did) or self.ts.get(did)
 
     def save(self):
         tmp = STATE_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.devices, indent=1, ensure_ascii=False))
+        tmp.write_text(json.dumps(self.store, indent=1, ensure_ascii=False))
         tmp.replace(STATE_FILE)
+
+    def _select_network(self, net, neigh4, t):
+        """Jedes Netz (erkannt an der MAC des Gateways) bekommt eine eigene Geräteliste."""
+        gw_mac = (neigh4.get(net["gateway"]) or {}).get("mac") if net["gateway"] else None
+        key = gw_mac.replace(":", "") if gw_mac else "net-" + net["network"]
+        nets = self.store["networks"]
+        if key not in nets:
+            # aus alter Datei übernommenes Netz ohne bekannte Gateway-MAC, gleiches Subnetz
+            old = next((k for k, n in nets.items() if not n.get("gateway_mac")
+                        and n.get("subnet") == net["network"] and k.startswith("net-")), None)
+            nets[key] = nets.pop(old) if old else {"first_seen": t, "devices": {}}
+        n = nets[key]
+        n.update({"subnet": net["network"], "gateway": net["gateway"], "gateway_mac": gw_mac,
+                  "last_seen": t})
+        n["label"] = connection_name(net["dev"]) or n.get("label") or net["network"]
+        self.netkey = key
+        return n
+
+    def reset_network(self):
+        """Geräteliste des aktuellen Netzes verwerfen und neu scannen.
+        Eigene Namen und Gerätetypen bleiben (per Geräte-ID) erhalten."""
+        with self.lock:
+            if self.scanning or not self.network:
+                return False
+            n = self.network
+            manual = n.setdefault("manual", {})
+            for did, d in n["devices"].items():
+                keep = {k: d[k] for k in ("alias", "type_override") if d.get(k)}
+                if keep:
+                    manual[did] = keep
+            n["devices"] = {}
+            # VPN-Geräte: nur den Neu-Status zurücksetzen
+            for d in self.ts.values():
+                d["new"] = False
+            self.save()
+        return self.start_scan()
 
     def start_scan(self):
         with self.lock:
@@ -503,11 +591,16 @@ class Scanner:
             self.phase = "ARP-Tabelle"
             neigh4, neigh6 = read_neigh(net["dev"])
             netw = ipaddress.ip_network(net["network"])
+            t = now()
+            netinfo = self._select_network(net, neigh4, t)
 
             online = {ip for ip in rtts}
             online |= {ip for ip, n in neigh4.items() if n["state"] in ("REACHABLE", "PERMANENT")}
             online |= {ip for ip in list(mdns) + list(ssdp) if ip in neigh4}
             online = {ip for ip in online if ipaddress.ip_address(ip) in netw}
+            # ohne MAC (kein ARP-Eintrag) ist ein Gerät nicht direkt im LAN – z. B. nur über
+            # VPN/Routing erreichbar. Solche Treffer würden sonst als Phantom-Duplikate auftauchen.
+            online = {ip for ip in online if ip in neigh4}
             online.add(net["ip"])
 
             self.phase = "Namen auflösen"
@@ -521,8 +614,9 @@ class Scanner:
             with ThreadPoolExecutor(32) as ex:
                 webs = dict(zip(ips, ex.map(web_scan, ips)))
 
-            t = now()
-            first_run = not self.devices  # beim allerersten Scan ist nichts "neu"
+            devices = netinfo["devices"]
+            manual = netinfo.get("manual", {})
+            first_run = not devices  # beim ersten Scan eines Netzes ist nichts "neu"
             seen_ids = set()
             for ip in ips:
                 if ip == net["ip"]:
@@ -531,7 +625,10 @@ class Scanner:
                     mac = (neigh4.get(ip) or {}).get("mac")
                 did = mac.replace(":", "") if mac else "ip-" + ip.replace(".", "-")
                 seen_ids.add(did)
-                d = self.devices.setdefault(did, {"id": did, "first_seen": t, "new": not first_run})
+                if did not in devices:
+                    devices[did] = {"id": did, "first_seen": t, "new": not first_run,
+                                    **manual.get(did, {})}
+                d = devices[did]
                 m = mdns.get(ip, {})
                 mdns_host = m.get("host") or ares.get(ip)
                 if mdns_host and not mdns_host.endswith(".local"):
@@ -561,7 +658,7 @@ class Scanner:
                 apply_type(d)
                 d["name"] = best_name(d)
             self._merge_tailscale(ts_nodes, netw, seen_ids, first_run, t)
-            for did, d in self.devices.items():
+            for did, d in list(devices.items()) + list(self.ts.items()):
                 if did not in seen_ids:
                     d["online"] = False
                     d["rtt"] = None
@@ -584,8 +681,12 @@ class Scanner:
                 if d.get(k):
                     by_name.setdefault(_norm(d[k]), d)
         ts_only = []
-        # Beim ersten Einbinden von Tailscale ist kein VPN-Gerät "neu"
-        first_ts = not any(d.get("network") == "tailscale" for d in self.devices.values())
+        self.ts_matched = set()
+        # Beim ersten Einbinden von Tailscale ist kein VPN-Gerät "neu" – ebenso wenig ein Knoten,
+        # der in irgendeinem Netz schon als LAN-Gerät bekannt ist (z. B. raspi500 unterwegs)
+        first_ts = not self.ts
+        known = {d["tailscale"]["node_id"] for n in self.store["networks"].values()
+                 for d in n["devices"].values() if d.get("tailscale")}
         for n in nodes:
             target = None
             if n["is_self"]:
@@ -599,13 +700,15 @@ class Scanner:
             if not target:
                 target = by_name.get(_norm(n["host"])) or by_name.get(_norm((n["dns"] or "").split(".")[0]))
             if target:
+                self.ts_matched.add(n["node_id"])
                 target["tailscale"] = n
                 target["type_auto"] = classify(target)
                 apply_type(target)
                 continue
             did = "ts-" + re.sub(r"[^\w-]", "", str(n["node_id"]))
             seen_ids.add(did)
-            d = self.devices.setdefault(did, {"id": did, "first_seen": t, "new": not (first_run or first_ts)})
+            d = self.ts.setdefault(did, {"id": did, "first_seen": t,
+                                         "new": not (first_run or first_ts or n["node_id"] in known)})
             d.update({"network": "tailscale", "tailscale": n, "ip": n["ipv4"], "mac": None,
                       "online": n["online"], "dns_name": n["dns"], "vendor": None,
                       "last_seen": t if n["online"] else (n["last_seen"] or d.get("last_seen")),
@@ -625,7 +728,7 @@ class Scanner:
 
     # --- Detail-Probe für ein Gerät
     def probe(self, did):
-        d = self.devices.get(did)
+        d = self._get(did)
         if not d:
             return None
         ip = d["ip"]
@@ -657,7 +760,7 @@ class Scanner:
         return res
 
     def set_alias(self, did, alias):
-        d = self.devices.get(did)
+        d = self._get(did)
         if not d:
             return None
         d["alias"] = alias.strip()[:64] or None
@@ -666,7 +769,7 @@ class Scanner:
         return d
 
     def set_type(self, did, t):
-        d = self.devices.get(did)
+        d = self._get(did)
         if not d:
             return None
         d["type_override"] = t if t in TYPE_LABELS else None
@@ -675,7 +778,7 @@ class Scanner:
         return d
 
     def acknowledge(self, did):
-        d = self.devices.get(did)
+        d = self._get(did)
         if not d:
             return None
         if d.get("new"):
@@ -684,8 +787,16 @@ class Scanner:
         return d
 
     def snapshot(self):
-        devs = sorted(self.devices.values(), key=lambda d: ip_key(d.get("ip", "0.0.0.0")))
+        ts = [d for d in self.ts.values() if d["tailscale"]["node_id"] not in self.ts_matched]
+        devs = sorted(list(self.devices.values()) + ts, key=lambda d: ip_key(d.get("ip", "0.0.0.0")))
+        n = self.network
+        nets = [{"key": k, "label": v.get("label"), "subnet": v.get("subnet"), "current": k == self.netkey,
+                 "devices": len(v["devices"]), "last_seen": v.get("last_seen")}
+                for k, v in self.store["networks"].items()]
         return {"meta": {"network": self.net, "scanning": self.scanning, "phase": self.phase,
+                         "netinfo": {"key": self.netkey, "label": n.get("label"),
+                                     "first_seen": n.get("first_seen")} if n else None,
+                         "networks": nets,
                          "last_scan": self.last_scan, "interval": self.interval,
                          "error": self.error, "type_labels": TYPE_LABELS,
                          "tailnet": self.tailnet},
@@ -773,6 +884,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/scan":
             self._json({"started": self.scanner.start_scan()})
+        elif path == "/api/reset":
+            self._json({"started": self.scanner.reset_network()})
         elif m := re.fullmatch(r"/api/device/([\w-]+)/type", path):
             n = int(self.headers.get("Content-Length") or 0)
             try:

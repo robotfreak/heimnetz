@@ -18,3 +18,8 @@ Bereich der Karte, LAN-Geräte im Tailnet werden zusammengeführt (Badge „TS�
 SSH-Banner gelesen sowie 3× gepingt. Eigene Gerätenamen lassen sich vergeben.
 
 Bekannte Geräte werden in `devices.json` gespeichert, so erscheinen auch Offline-Geräte mit „zuletzt gesehen“.
+
+Jedes Netz (erkannt an der MAC-Adresse des Gateways) hat eine eigene Geräteliste. Wer den Laptop
+z. B. im Makerspace verbindet, bekommt dort eine separate Liste; zurück zu Hause erscheint wieder
+die Heimnetz-Liste, ohne fremde Geräte. **Liste neu aufbauen** verwirft die Liste des aktuellen
+Netzes und scannt komplett neu – eigene Namen und Gerätetypen bleiben erhalten.

@@ -201,6 +201,7 @@ td a.web { max-width: 170px; }
     <button data-view="map" class="active">Karte</button>
     <button data-view="table">Tabelle</button>
   </div>
+  <button class="btn" id="resetBtn" title="Geräteliste dieses Netzes verwerfen und komplett neu scannen">Liste neu aufbauen</button>
   <button class="btn primary" id="scanBtn">Jetzt scannen</button>
 </header>
 <div id="err"></div>
@@ -266,6 +267,14 @@ async function load() {
   pollTimer = setTimeout(load, S.meta.scanning ? 1500 : 20000);
 }
 $("#scanBtn").onclick = async () => { await fetch("api/scan", { method: "POST" }); load(); };
+$("#resetBtn").onclick = async () => {
+  const label = S.meta.netinfo?.label || "dieses Netz";
+  if (!confirm(`Geräteliste für „${label}“ verwerfen und komplett neu scannen?\n\n` +
+    `Alle Geräte werden neu erfasst, ohne Neu- oder Offline-Markierung. ` +
+    `Eigene Namen und Gerätetypen bleiben erhalten.`)) return;
+  await fetch("api/reset", { method: "POST" }); S.sel = null; closeDrawerIfOpen(); load();
+};
+function closeDrawerIfOpen() { const d = $("#drawer"); if (d.classList.contains("open")) { d.classList.remove("open"); $("#backdrop").classList.remove("open"); } }
 
 function filtered() {
   const q = S.q.trim().toLowerCase();
@@ -277,14 +286,16 @@ function filtered() {
 function render() {
   const m = S.meta, n = m.network || {};
   const on = S.devices.filter(d => d.online).length;
+  const ni = m.netinfo, others = (m.networks || []).filter(x => !x.current);
   $("#stats").innerHTML = `
+    ${ni ? `<span title="${others.length ? "Weitere bekannte Netze: " + esc(others.map(x => `${x.label} (${x.devices})`).join(", ")) : ""}">Verbunden mit <b>${esc(ni.label)}</b></span>` : ""}
     <span>Netz <b class="mono">${esc(n.network || "…")}</b></span>
     <span>Gateway <b class="mono">${esc(n.gateway || "–")}</b></span>
     ${S.meta.tailnet ? `<span style="color:var(--ts)">Tailscale <b style="color:inherit">${S.devices.filter(d => d.tailscale?.online).length}</b>/${S.devices.filter(d => d.tailscale).length} online</span>` : ""}
     <span><b>${on}</b> online · <span class="${S.devices.length - on ? "offc" : ""}">${S.devices.length - on} offline</span></span>
     ${S.devices.some(d => d.new) ? `<span class="newc"><b style="color:inherit">${S.devices.filter(d => d.new).length}</b> neu</span>` : ""}
     <span>${m.scanning ? `<span class="spin"></span> ${esc(m.phase || "Scan läuft")}…` : `Letzter Scan ${ago(m.last_scan)}`}</span>`;
-  const b = $("#scanBtn"); b.disabled = !!m.scanning;
+  const b = $("#scanBtn"); b.disabled = !!m.scanning; $("#resetBtn").disabled = !!m.scanning;
   b.innerHTML = m.scanning ? `<span class="spin"></span> Scan läuft` : "Jetzt scannen";
   $("#err").innerHTML = m.error ? `<div class="banner">Scan-Fehler: ${esc(m.error)}</div>` : "";
   renderTable(); renderMap(); renderLegend();
@@ -408,7 +419,7 @@ function renderMap() {
   const ringsSvg = rings.map(rg => `<circle cx="${cx}" cy="${cy}" r="${rg.r}" fill="none" stroke="var(--border)" stroke-dasharray="2 6"/>`).join("")
     + tsRings.map(rg => `<circle cx="${tcx}" cy="${tcy}" r="${rg.r}" fill="none" stroke="var(--ts)" stroke-opacity=".35" stroke-dasharray="2 6"/>`).join("");
   const areas = showTs ? `
-    <text class="area" x="${cx}" y="${cy - R + 34}">Heimnetz ${esc((S.meta.network || {}).network || "")}</text>
+    <text class="area" x="${cx}" y="${cy - R + 34}">${esc(S.meta.netinfo?.label || "Heimnetz")} · ${esc((S.meta.network || {}).network || "")}</text>
     <text class="area ts" x="${tcx}" y="${tcy - RT + 34}">Tailscale-VPN</text>` : "";
   const tsHub = showTs ? `<g class="tshub" transform="translate(${tcx},${tcy})">
       <title>Tailscale-Tailnet ${esc(S.meta.tailnet.magic_dns || "")}</title>
